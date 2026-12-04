@@ -164,3 +164,10 @@ summary { cursor: pointer; font-weight: 750; }
 .pos-product, .pos-checkout { scroll-margin-block: 16px; }
 .shell > div { min-width: 0; }
 @media (max-width: 850px) { .shell { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 850px) {
+  #nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+  #nav a { min-height: 44px; min-width: 0; padding: 7px 5px; gap: 5px; white-space: normal; }
+  #nav .icon { width: 17px; height: 17px; }
+  #nav .icon svg { width: 16px; height: 16px; }
+}
