@@ -8,13 +8,14 @@
 :root{--navy:#0b1e31;--ink:#102238;--muted:#526579;--teal:#087f83;--mint:#dbf8f1;--border:#e1e8ee;--bg:#f5f8fa}*{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button{cursor:pointer}a{color:var(--teal);text-decoration:none;font-weight:650}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.055em}h2{font-size:19px;letter-spacing:-.035em}small,.muted{color:var(--muted)}.shell{display:grid;grid-template-columns:226px minmax(0,1fr);min-height:100vh}aside{background:var(--navy);color:white;padding:27px 17px;display:flex;flex-direction:column;gap:34px}.brand{display:flex;align-items:center;gap:12px;margin:0 9px}.mark{display:grid;place-items:center;background:linear-gradient(135deg,#1be1c8,#067eab);width:43px;height:43px;border-radius:12px;font-size:26px;font-weight:900;font-style:italic;color:#082438}.brand b{display:block;font-size:26px;line-height:1;letter-spacing:.03em}.brand small{font-size:10px;color:#d3e5ee;letter-spacing:.29em}nav{display:grid;gap:7px}nav a{color:#d2dfe8;padding:12px;border-radius:10px;display:flex;gap:11px;align-items:center;font-size:14px}nav a[aria-current=page]{background:#087e83;color:white}nav a:hover{background:#146777}.workspace{margin-top:auto;border:1px solid #2c4357;border-radius:12px;padding:13px;color:#d4e7ef}.top{height:67px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--border);background:white;display:flex;justify-content:space-between;align-items:center;gap:12px}.top span{background:var(--mint);color:#096557;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}main{padding:26px clamp(16px,3vw,36px) 38px;max-width:1700px;margin:auto}.heading,.between{display:flex;align-items:center;justify-content:space-between;gap:13px}.heading{margin-bottom:22px;flex-wrap:wrap}.heading p{color:var(--muted);margin-top:3px}.cards,.home-grid,.split{display:grid;gap:16px}.cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.home-grid{grid-template-columns:minmax(0,1fr) 280px}.split{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.card{min-width:0;background:white;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 3px 9px #0b223307}.metric{display:flex;flex-direction:column;gap:6px}.metric strong{font-size:clamp(19px,2.2vw,29px);letter-spacing:-.055em}.icon{display:inline-grid;place-items:center;width:24px;height:24px;flex:none}.icon svg{width:20px;height:20px}.metric .icon{width:35px;height:35px;color:var(--teal);background:var(--mint);border-radius:9px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.btn,input,select{border:1px solid var(--border);border-radius:9px;background:white;color:var(--ink);padding:9px 12px}.btn:hover{border-color:var(--teal)}.primary,.btn.selected{background:var(--teal);color:white;border-color:var(--teal);font-weight:700}.list{list-style:none;padding:0;margin:12px 0 0}.list li{padding:10px 0;border-bottom:1px solid #eef2f5}.list li:last-child{border:0}.badge{white-space:nowrap;background:var(--mint);color:#086750;padding:4px 9px;border-radius:30px;font-size:12px;font-weight:700}.warn{background:#ffeded;color:#a92837}.chart{margin-top:13px}.chart svg{width:100%;display:block}.labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.promo{background:radial-gradient(ellipse at 15% 0%,#075962,transparent 65%),var(--navy);color:white;align-self:start;padding:22px}.promo p{color:#b9d1df;margin:8px 0 17px}.promo .icon{color:#4ff3db}.wave{width:100%;height:75px;display:block;margin-bottom:12px}.promo .btn{width:100%;margin:5px 0}.promo .primary{background:#53ebd6;color:#072838;border-color:#53ebd6}.table-wrap{overflow:auto;margin-top:13px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid var(--border)}th{background:#eff4f7;font-size:13px}.tools{margin-bottom:12px}.tools input{flex:1;min-width:170px}.task input{accent-color:var(--teal);margin-right:8px}.chat{display:grid;gap:10px;max-height:460px;overflow:auto;margin:15px 0}.bubble{background:#f0f5f8;border-radius:12px;padding:12px 15px;max-width:90%;white-space:pre-wrap}.bubble.me{background:var(--mint);justify-self:end}.composer{display:flex;gap:8px}.composer input{min-width:0;flex:1}dialog{border:1px solid var(--border);border-radius:16px;color:var(--ink);width:min(440px,calc(100% - 30px));padding:22px}dialog::backdrop{background:#07192b88}dialog form,dialog label{display:grid;gap:8px}dialog form{gap:13px}progress{width:100%;accent-color:var(--teal)}.bars{height:174px;display:flex;align-items:stretch;justify-content:space-around;gap:5px;border-bottom:1px solid var(--border);margin-top:16px;background:repeating-linear-gradient(to top,transparent 0 32px,#eff3f5 33px 34px)}.bar-group{display:flex;align-items:end;gap:4px;width:12%;justify-content:center}.bar-group i{width:42%;border-radius:5px 5px 0 0;background:#14ad99}.bar-group i+i{background:#afc2d1}.notice{min-height:1.4em;color:#096557;margin-bottom:5px}.quiet{font-size:13px;margin-top:10px}
 @media(max-width:1150px){.home-grid{grid-template-columns:1fr}.promo{max-width:none}.wave{height:55px}}@media(max-width:850px){.shell{grid-template-columns:1fr}aside{position:static;padding:13px;gap:13px}.workspace{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:8px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:570px){.split{grid-template-columns:1fr}.card{padding:13px}.top{height:54px}.cards{gap:8px}main{padding-top:16px}}
 </style>
+<link rel="stylesheet" href="dashboard.css">
 </head>
-<body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><span>Datos de demostración</span></header><main id="app"></main></div></div>
+<body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><div class="row"><span>Datos ficticios</span><a class="top-alert" href="#alertas" aria-label="Ver alertas">♧</a><b class="avatar" aria-label="Equipo NEXA">CB</b></div></header><main id="app"></main></div></div>
 <dialog id="editor"></dialog>
 <script>
 'use strict';
 const paths={
- inicio:'M3 10l9-7 9 7v10h-6v-6H9v6H3z', inventario:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10', finanzas:'M3 3v18h18 M7 17v-4 M12 17V9 M17 17V5', asistente:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z', tareas:'M5 3h14v18H5z M8 12l3 3 5-6'
+ inicio:'M3 10l9-7 9 7v10h-6v-6H9v6H3z', inventario:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10', finanzas:'M3 3v18h18 M7 17v-4 M12 17V9 M17 17V5', asistente:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z', ventas:'M3 19l6-6 4 3 8-11 M15 5h6v6', alertas:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 21h4', tareas:'M5 3h14v18H5z M8 12l3 3 5-6'
 };
 const icon=(name)=>`<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg></span>`;
 const money=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
@@ -27,15 +28,23 @@ const initial={
  ['Barra de proteína','7801234560104','Snacks',12,15,1100],
  ['Magnesio en polvo 300 g','7801234560203','Equipamiento',4,10,3700],
  ['Bolsa de magnesio','7801234560210','Equipamiento',26,10,6000],
- ['Cinta de dedo','7801234560211','Equipamiento',0,6,1900]
+ ['Cinta de dedo','7801234560211','Equipamiento',0,6,1900],
+ ['Café en grano 1 kg','7801234560301','Bebidas',14,6,12900],
+ ['Mix de frutos secos','7801234560302','Snacks',42,15,850],
+ ['Polera Cangre Boulder','7801234560303','Merchandising',28,8,11900],
+ ['Cepillo de escalada','7801234560304','Equipamiento',18,8,4900],
+ ['Desinfectante 5 L','7801234560305','Limpieza',6,3,7800],
+ ['Llavero mosquetón','7801234560306','Otros',32,10,1800]
  ].map(([name,code,category,stock,min,cost])=>({name,code,category,stock,min,cost})),
  movements:[
+ {name:'Membresías y pases del mes',amount:10150000,date:'2025-01-20'},
+ {name:'Operación y remuneraciones',amount:-6520000,date:'2025-01-20'},
  {name:'Venta de entradas',amount:580000,date:'2025-01-22'},
  {name:'Insumos de cafetería',amount:-210000,date:'2025-01-22'},
  {name:'Arriendo local',amount:-1200000,date:'2025-01-21'},
  {name:'Venta de membresías',amount:1750000,date:'2025-01-21'}
  ],
- tasks:[['Apertura del local',true],['Revisión de stock',true],['Limpieza de baños',false],['Cierre de caja',false]]
+ tasks:[['Apertura del local',true],['Revisión de stock',true],['Limpieza de baños',true],['Cierre de caja',false]]
 };
 const key='nexa-preview-v1';
 let data;
@@ -44,13 +53,25 @@ function save(){try{localStorage.setItem(key,JSON.stringify(data));return 'Cambi
 const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
-const modules={inicio:'Inicio',inventario:'Inventario',finanzas:'Finanzas',asistente:'Asistente IA'};
+const modules={inicio:'Inicio',inventario:'Inventario',finanzas:'Finanzas',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
 const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros'];
-let page='inicio', range='Hoy', message='', query='', category='', chat=[['bot','Hola, equipo. Puedo consultar el inventario, los movimientos de caja y las tareas de esta demo.']];
+let page='inicio', range='Hoy', message='', query='', category='', chat=[
+ ['me','¿Cómo van las ventas esta semana?'],
+ ['summary','Esta semana las ventas llegaron a $5.840.000, un 12% más que la semana anterior. La satisfacción fue de 4,6 / 5 en 126 opiniones.']
+];
 const stockRisk=()=>data.products.filter(p=>p.stock===0||p.stock<p.min);
 const income=()=>data.movements.reduce((s,m)=>s+Math.max(m.amount,0),0);
 const expenses=()=>-data.movements.reduce((s,m)=>s+Math.min(m.amount,0),0);
-const metric=(label,value,symbol,sub='')=>`<article class="card metric">${icon(symbol)}<span>${label}</span><strong>${value}</strong>${sub?'<small>'+sub+'</small>':''}</article>`;
+const change=(value)=>`<span class="trend">${value}</span>`;
+const progressRing=(done,total)=>`<div class="ring" style="--progress:${total?Math.round(done/total*100):0}%"><strong>${total?Math.round(done/total*100):0}%</strong><small>Completadas</small></div>`;
+const tasksList=()=>`<ul class="list">${data.tasks.map(([name,checked],i)=>`<li><label class="task"><input type="checkbox" data-task="${i}" ${checked?'checked':''}>${esc(name)}</label></li>`).join('')}</ul>`;
+const alertItem=(kind,title,detail,link)=>`<a class="alert-item ${kind}" href="#${link}">${icon('alertas')}<div><strong>${title}</strong><small>${detail}</small></div></a>`;
+const alerts=()=>[
+ ...(stockRisk().length?[alertItem('danger','Stock en riesgo',stockRisk().length+' productos requieren reposición.','inventario')]:[]),
+ ...(data.tasks.some(t=>!t[1])?[alertItem('caution','Tareas pendientes',data.tasks.filter(t=>!t[1]).length+' tareas por completar.','tareas')]:[]),
+ alertItem('info','Proveedor por despachar','Entrega de cafetería programada para las 16:00.','inventario')
+];
+const metric=(label,value,symbol,sub='')=>`<article class="card metric">${icon(symbol)}<span>${label}</span><strong>${value}</strong>${sub?'<div class="metric-note">'+sub+'</div>':''}</article>`;
 const heading=(title,desc,actions='')=>`<div class="heading"><div><h1>${title}</h1><p>${desc}</p></div>${actions}</div>`;
 const badge=(label,warn=false)=>`<span class="badge ${warn?'warn':''}">${label}</span>`;
 const sales={Hoy:[1248300,'0,88 50,72 100,77 150,52 200,70 250,55 300,23'],Semana:[5840000,'0,90 50,78 100,85 150,60 200,47 250,53 300,25'],Mes:[12480000,'0,95 50,80 100,69 150,73 200,48 250,34 300,20']};
@@ -59,35 +80,44 @@ function home(){
  const intervals={Hoy:['08:00','11:00','14:00','17:00','20:00'],Semana:['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],Mes:['Sem. 1','Sem. 2','Sem. 3','Sem. 4']};
  const risks=stockRisk();
  const done=data.tasks.filter(t=>t[1]).length;
- return heading('Hola, equipo 👋','Estado general de Cangre Boulder')+
- `<div class="cards">${metric('Ventas de hoy',clp(sales.Hoy[0]),'finanzas','Serie de ejemplo')}${metric('Inventario',risks.length+' alertas','inventario',data.products.length+' productos')}${metric('Flujo de caja',clp(income()-expenses()),'finanzas','Movimientos registrados')}${metric('Tareas del equipo',done+' de '+data.tasks.length,'tareas','Completadas')}</div>
- <div class="home-grid"><div><div class="split"><section class="card"><div class="between"><h2>Ventas</h2><div class="row">${Object.keys(sales).map(r=>`<button class="btn ${r===range?'selected':''}" data-range="${r}" aria-pressed="${r===range}">${r}</button>`).join('')}</div></div><h1>${clp(total)}</h1><div class="chart"><svg viewBox="0 0 300 106" role="img" aria-label="Tendencia de ventas de ejemplo"><defs><linearGradient id="fill" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#25cdbd" stop-opacity=".55"/><stop offset="1" stop-color="#25cdbd" stop-opacity=".02"/></linearGradient></defs><polygon points="0,106 ${points} 300,106" fill="url(#fill)"/><polyline points="${points}" stroke="#078e93" stroke-width="3" stroke-linejoin="round" fill="none"/></svg><div class="labels">${intervals[range].map(v=>'<span>'+v+'</span>').join('')}</div></div></section>
- <section class="card"><div class="between"><h2>Productos críticos</h2><a href="#inventario">Ver inventario →</a></div><ul class="list">${risks.slice(0,5).map(p=>`<li class="between"><span>${esc(p.name)}</span>${badge(p.stock+' un.',true)}</li>`).join('')||'<li>Todos los productos están sobre el mínimo.</li>'}</ul></section></div>
- <div class="split"><section class="card"><h2>Alertas del día</h2><ul class="list"><li><a href="#inventario">${risks.length} productos requieren reposición</a></li><li>${data.tasks.length-done} tareas pendientes</li></ul></section><section class="card"><h2>Tareas del equipo</h2><progress value="${done}" max="${data.tasks.length}" aria-label="Tareas completadas"></progress><ul class="list">${data.tasks.map(([name,checked],i)=>`<li><label class="task"><input type="checkbox" data-task="${i}" ${checked?'checked':''}>${esc(name)}</label></li>`).join('')}</ul></section></div></div>
- <section class="card promo">${icon('asistente')}<h2>Asistente IA NEXA</h2><p>Consulta ventas, stock y tareas del equipo.</p><svg class="wave" viewBox="0 0 230 65" aria-hidden="true"><path d="M4 33h53l6-6 7 12 8-18 7 24 8-36 7 51 9-57 8 53 8-43 8 32 8-25 8 18 7-10 8 6h63" fill="none" stroke="#53ebd6" stroke-width="2.5" stroke-linejoin="round"/></svg><a class="btn primary" style="display:block;text-align:center" href="#asistente">Abrir conversación</a><button class="btn" data-ask="¿Qué debo reponer?">Consultar reposición</button></section></div>`;
+ return heading('Hola, equipo 👋','Así va Cangre Boulder hoy.',badge('Operación de hoy'))+
+ `<div class="cards">${metric('Ventas de hoy',clp(sales.Hoy[0]),'ventas',change('+12%')+' vs. ayer')}${metric('Inventario',risks.length+' alertas','inventario',data.products.length+' productos')}${metric('Flujo de caja',clp(income()-expenses()),'finanzas','Movimientos registrados')}${metric('Tareas del equipo',done+' de '+data.tasks.length,'tareas','Completadas')}</div>
+ <div class="home-grid"><div><div class="split"><section class="card"><div class="between"><h2>Ventas</h2><div class="row">${Object.keys(sales).map(r=>`<button class="btn ${r===range?'selected':''}" data-range="${r}" aria-pressed="${r===range}">${r}</button>`).join('')}</div></div><p class="chart-total">${clp(total)}</p><div class="chart"><svg viewBox="0 0 300 106" role="img" aria-label="Tendencia de ventas de ejemplo"><defs><linearGradient id="fill" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#25cdbd" stop-opacity=".55"/><stop offset="1" stop-color="#25cdbd" stop-opacity=".02"/></linearGradient></defs><polygon points="0,106 ${points} 300,106" fill="url(#fill)"/><polyline points="${points}" stroke="#078e93" stroke-width="3" stroke-linejoin="round" fill="none"/></svg><div class="labels">${intervals[range].map(v=>'<span>'+v+'</span>').join('')}</div></div></section>
+ <section class="card"><div class="between"><h2>Productos críticos</h2><a href="#inventario">Ver inventario</a></div><ul class="list">${risks.slice(0,5).map(p=>`<li class="between"><span>${esc(p.name)}</span>${badge(p.stock+' un.',true)}</li>`).join('')||'<li>Todos los productos están sobre el mínimo.</li>'}</ul></section></div>
+ <div class="split"><section class="card"><div class="between"><h2>Alertas del día ${badge(alerts().length,true)}</h2><a href="#alertas">Ver todas</a></div><div class="alert-stack">${alerts().join('')}</div></section><section class="card"><div class="between"><h2>Tareas del equipo</h2><a href="#tareas">Ver tareas</a></div><div class="task-summary">${progressRing(done,data.tasks.length)}${tasksList()}</div></section></div></div>
+ <section class="card promo">${icon('asistente')}<h2>Asistente IA NEXA</h2><p>Consulta ventas, stock y tareas del equipo.</p><svg class="wave" viewBox="0 0 230 65" aria-hidden="true"><path d="M4 33h53l6-6 7 12 8-18 7 24 8-36 7 51 9-57 8 53 8-43 8 32 8-25 8 18 7-10 8 6h63" fill="none" stroke="#53ebd6" stroke-width="2.5" stroke-linejoin="round"/></svg><a class="btn primary" style="display:block;text-align:center" href="#asistente">Abrir conversación</a><div class="promo-actions"><button class="btn" data-ask="¿Cómo van las ventas?">${icon('ventas')} Analizar ventas</button><button class="btn" data-ask="¿Qué debo reponer?">${icon('inventario')} Revisar inventario</button><button class="btn" data-ask="¿Qué tareas hay hoy?">${icon('tareas')} Ver tareas del equipo</button></div></section></div>`;
 }
 function productRows(){
  const products=data.products.filter(p=>(!category||p.category===category)&&[p.name,p.code].some(v=>v.toLocaleLowerCase('es-CL').includes(query.trim().toLocaleLowerCase('es-CL'))));
- return products.map(p=>`<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.code)}</td><td>${esc(p.category)}</td><td>${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td><button class="btn" data-move="${esc(p.code)}">Mover stock</button></td></tr>`).join('')||'<tr><td colspan="7">No hay productos que coincidan.</td></tr>';
+ return products.map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td><button class="btn" data-move="${esc(p.code)}">Mover stock</button></td></tr>`).join('')||'<tr><td colspan="7">No hay productos que coincidan.</td></tr>';
 }
 function inventory(){
  return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Registrar movimiento</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
- `<div class="cards">${metric('Total productos',data.products.length,'inventario')}${metric('Stock bajo',data.products.filter(p=>p.stock>0&&p.stock<p.min).length,'inventario')}${metric('Sin stock',data.products.filter(p=>p.stock===0).length,'inventario')}${metric('Valor al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
+ `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario')}${metric('Con stock',data.products.length-stockRisk().length,'inventario')}${metric('Stock bajo',data.products.filter(p=>p.stock>0&&p.stock<p.min).length,'inventario')}${metric('Sin stock',data.products.filter(p=>p.stock===0).length,'inventario')}${metric('Valor al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
  <section class="card"><div class="row tools"><input id="search" type="search" aria-label="Buscar producto" placeholder="Buscar por nombre o código" value="${esc(query)}"><select id="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categories.map(c=>`<option ${c===category?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  <div class="table-wrap"><table><thead><tr><th>Producto</th><th>Código</th><th>Categoría</th><th>Stock actual</th><th>Mínimo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="products">${productRows()}</tbody></table></div></section>`;
 }
 function finance(){
  const goal=15000000;
  return heading('Finanzas','Controla ingresos, egresos y flujo de caja.','<button class="btn primary" data-open="cash">+ Registrar movimiento</button>')+
- `<div class="cards">${metric('Ingresos',clp(income()),'finanzas')}${metric('Egresos',clp(expenses()),'finanzas')}${metric('Flujo de caja',clp(income()-expenses()),'finanzas')}${metric('Meta de referencia',clp(goal),'finanzas',Math.round(income()/goal*100)+'% registrado')}</div>
- <div class="split"><section class="card"><h2>Evolución mensual</h2><p class="muted">Serie de ejemplo · ingresos y egresos</p><div class="bars" aria-hidden="true">${[[50,34],[55,38],[61,43],[70,49],[79,58],[83,61]].map(([a,b])=>`<div class="bar-group"><i style="height:${a}%"></i><i style="height:${b}%"></i></div>`).join('')}</div><div class="labels"><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dic</span><span>Ene</span></div><p class="quiet muted">Verde · Ingresos / Gris · Egresos</p></section>
- <section class="card"><h2>Alertas</h2><ul class="list"><li><a href="#inventario">${stockRisk().length} productos por reponer →</a></li><li><button class="btn" data-ask="Muéstrame el flujo de caja">Consultar flujo en NEXA</button></li></ul></section></div>
- <section class="card"><h2>Movimientos registrados</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>${[...data.movements].sort((a,b)=>b.date.localeCompare(a.date)).map(m=>`<tr><td>${esc(m.date.split('-').reverse().join('/'))}</td><td>${esc(m.name)}</td><td>${badge(m.amount>0?'Ingreso':'Egreso',m.amount<0)}</td><td><strong>${clp(m.amount)}</strong></td></tr>`).join('')}</tbody></table></div></section>`;
+ `<div class="cards">${metric('Ingresos',clp(income()),'finanzas')}${metric('Egresos',clp(expenses()),'finanzas')}${metric('Flujo de caja',clp(income()-expenses()),'finanzas')}${metric('Meta del mes',clp(goal),'finanzas',`<progress value="${income()}" max="${goal}" aria-label="Avance de la meta"></progress> ${Math.round(income()/goal*100)}%`)}</div>
+ <div class="finance-grid"><div><section class="card"><h2>Evolución mensual</h2><p class="muted">Ingresos, egresos y flujo de caja</p><div class="bars" aria-hidden="true">${[[50,34],[55,38],[61,43],[70,49],[79,58],[83,61]].map(([a,b])=>`<div class="bar-group"><i style="height:${a}%"></i><i style="height:${b}%"></i></div>`).join('')}<svg class="cash-line" viewBox="0 0 600 174" preserveAspectRatio="none"><polyline points="50,143 150,139 250,133 350,128 450,119 550,112"/></svg></div><div class="labels"><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dic</span><span>Ene</span></div><p class="quiet muted"><span class="legend income">Ingresos</span><span class="legend expenses">Egresos</span><span class="legend cash">Flujo de caja</span></p></section>
+ <section class="card"><h2>Movimientos registrados</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>${[...data.movements].sort((a,b)=>b.date.localeCompare(a.date)).map(m=>`<tr><td>${esc(m.date.split('-').reverse().join('/'))}</td><td>${esc(m.name)}</td><td>${badge(m.amount>0?'Ingreso':'Egreso',m.amount<0)}</td><td><strong>${clp(m.amount)}</strong></td></tr>`).join('')}</tbody></table></div></section></div>
+ <div><section class="card"><h2>Alertas financieras</h2><div class="alert-stack">${alertItem('danger','Gasto fuera de lo habitual','Los insumos subieron un 42% en la serie de demostración.','alertas')}${alerts().filter((_,i)=>i===0&&stockRisk().length).join('')}</div></section>
+ <section class="card"><h2>${icon('asistente')} Asistente NEXA</h2><div class="insight"><strong>Recomendación del mes</strong><p>Revisa los gastos de cafetería y prioriza los productos con mayor rotación antes de hacer el próximo pedido.</p></div><button class="btn primary" data-ask="Muéstrame el flujo de caja">Analizar flujo de caja</button></section></div></div>`;
 }
 const prompts=['¿Cómo van las ventas?','¿Qué debo reponer?','Muéstrame el flujo de caja','¿Qué tareas hay hoy?'];
+function tasks(){
+ const done=data.tasks.filter(t=>t[1]).length;
+ return heading('Tareas','Revisa y actualiza las tareas del equipo.')+`<section class="card task-summary">${progressRing(done,data.tasks.length)}${tasksList()}</section>`;
+}
+function alertPage(){
+ return heading('Alertas','Revisa los avisos de operación de Cangre Boulder.')+`<section class="card alert-stack">${alerts().join('')}</section>`;
+}
 function assistant(){
  return heading('Asistente NEXA IA','Consulta los datos de muestra de Cangre Boulder.',badge('Modo simulado'))+
- `<div class="split"><section class="card"><div class="row">${prompts.map(p=>`<button class="btn" data-ask="${p}">${p}</button>`).join('')}</div><div class="chat" id="chat" role="log" aria-label="Conversación">${chat.map(([role,body])=>`<div class="bubble ${role==='me'?'me':''}">${esc(body)}</div>`).join('')}</div><form class="composer" id="ask-form"><input name="question" aria-label="Tu pregunta" placeholder="Escribe tu pregunta…" required maxlength="240"><button class="btn primary">Enviar</button></form></section><section class="card"><h2>Resumen de Cangre Boulder</h2><ul class="list"><li class="between"><span>Ventas de la semana (ejemplo)</span><strong>${clp(sales.Semana[0])}</strong></li><li class="between"><span>Flujo de caja registrado</span><strong>${clp(income()-expenses())}</strong></li><li class="between"><span>Productos por reponer</span><strong>${stockRisk().length}</strong></li></ul></section></div>`;
+ `<div class="assistant-grid"><section class="card"><div class="row">${prompts.map(p=>`<button class="btn" data-ask="${p}">${p}</button>`).join('')}</div><div class="chat" id="chat" role="log" aria-label="Conversación">${chat.map(([role,body])=>`<div class="bubble ${role==='me'?'me':''}">${role==='summary'?`<strong>Análisis semanal</strong><div class="sample-kpis"><div>Ventas<strong>${clp(sales.Semana[0])}</strong>${change('+12%')}</div><div>Satisfacción<strong>4,6 / 5</strong><small>126 opiniones</small></div></div><p>${esc(body)}</p><div class="insight"><strong>Recomendación de NEXA</strong><p>Refuerza la atención entre las 18:00 y las 21:00 para reducir las esperas.</p><button class="btn" data-ask="¿Qué tareas hay hoy?">Revisar tareas</button></div>`:esc(body)}</div>`).join('')}</div><form class="composer" id="ask-form"><input name="question" aria-label="Tu pregunta" placeholder="Escribe tu pregunta…" required maxlength="240"><button class="btn primary">Enviar</button></form></section><div><section class="card"><h2>Resumen de la semana</h2><ul class="list"><li class="between"><span>Ventas de la semana (ejemplo)</span><strong>${clp(sales.Semana[0])}</strong></li><li class="between"><span>Flujo de caja</span><strong>${clp(income()-expenses())}</strong></li><li class="between"><span>Productos por reponer</span><strong>${stockRisk().length}</strong></li><li class="between"><span>Satisfacción</span><strong>4,6 / 5</strong></li></ul></section><section class="card"><h2>Sugerencias rápidas</h2><div class="suggestions">${prompts.slice(1).map(p=>`<button class="btn" data-ask="${p}">${icon('asistente')}${p}</button>`).join('')}</div></section></div></div>`;
 }
 function ask(question){
  const q=question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -109,8 +139,10 @@ function ask(question){
 function render(){
  const selected=location.hash.slice(1);
  page=Object.hasOwn(modules,selected)?selected:'inicio';
+ document.body.dataset.page=page;
+ document.querySelector('.top-alert').innerHTML=icon('alertas');
  document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id?'aria-current="page"':''}>${icon(id)}${label}</a>`).join('');
- app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,asistente:assistant}[page]());
+ app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,tareas:tasks,alertas:alertPage,asistente:assistant}[page]());
  const log=document.querySelector('#chat');
  if(log)log.scrollTop=log.scrollHeight;
 }
@@ -168,6 +200,7 @@ app.addEventListener('click',e=>{
  if(!button)return;
  const d=button.dataset;
  if(d.range){range=d.range;render();app.querySelector('.selected[data-range]').focus()}
+ if(d.category!==undefined){category=d.category;render();app.querySelector('.selected[data-category]').focus()}
  if(d.open)openEditor(d.open);
  if(d.move)openEditor('stock',d.move);
  if(d.ask)ask(d.ask);
@@ -176,7 +209,7 @@ app.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;document.querySelector('#products').innerHTML=productRows()}
 });
 app.addEventListener('change',e=>{
- if(e.target.id==='category'){category=e.target.value;document.querySelector('#products').innerHTML=productRows()}
+ if(e.target.id==='category'){category=e.target.value;render();app.querySelector('#category').focus()}
  if(e.target.dataset.task!==undefined){
   const index=e.target.dataset.task;
   data.tasks[index][1]=e.target.checked;message=save();render();app.querySelector(`[data-task="${index}"]`).focus();
