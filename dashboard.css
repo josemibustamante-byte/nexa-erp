@@ -106,3 +106,13 @@ body[data-page="asistente"] .workspace { border-color: var(--border); }
   .top { height: 56px; }
   .bubble { max-width: 100%; }
 }
+
+.operation-form { display: grid; gap: 12px; margin-top: 14px; }
+.operation-form.row { display: flex; align-items: end; }
+.operation-form label, #add-cart label, #add-customer label { display: grid; gap: 5px; }
+#add-cart, #add-customer { margin-top: 12px; align-items: end; }
+#add-cart input { width: 100px; }
+#add-cart select { max-width: min(350px, 68vw); }
+.operation-section { margin-top: 16px; }
+.task-meta { display: block; padding-left: 27px; }
+.btn:disabled { opacity: .55; cursor: default; }

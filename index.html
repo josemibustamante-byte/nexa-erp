@@ -53,7 +53,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(data));return 'Cambi
 const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
-const modules={inicio:'Inicio',inventario:'Inventario',finanzas:'Finanzas',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
+const modules={inicio:'Inicio',ventas:'Ventas',inventario:'Inventario',finanzas:'Finanzas',clientes:'Clientes',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
 const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros'];
 let page='inicio', range='Hoy', message='', query='', category='', chat=[
  ['me','¿Cómo van las ventas esta semana?'],
@@ -64,12 +64,12 @@ const income=()=>data.movements.reduce((s,m)=>s+Math.max(m.amount,0),0);
 const expenses=()=>-data.movements.reduce((s,m)=>s+Math.min(m.amount,0),0);
 const change=(value)=>`<span class="trend">${value}</span>`;
 const progressRing=(done,total)=>`<div class="ring" style="--progress:${total?Math.round(done/total*100):0}%"><strong>${total?Math.round(done/total*100):0}%</strong><small>Completadas</small></div>`;
-const tasksList=()=>`<ul class="list">${data.tasks.map(([name,checked],i)=>`<li><label class="task"><input type="checkbox" data-task="${i}" ${checked?'checked':''}>${esc(name)}</label></li>`).join('')}</ul>`;
+const tasksList=(details=false)=>`<ul class="list">${data.tasks.map(([name,checked,assignee,shift,time],i)=>`<li><label class="task"><input type="checkbox" data-task="${i}" ${checked?'checked':''}>${esc(name)}</label>${details?'<small class="task-meta">'+esc([assignee,shift,time].join(' · '))+'</small>':''}</li>`).join('')}</ul>`;
 const alertItem=(kind,title,detail,link)=>`<a class="alert-item ${kind}" href="#${link}">${icon('alertas')}<div><strong>${title}</strong><small>${detail}</small></div></a>`;
 const alerts=()=>[
- ...(stockRisk().length?[alertItem('danger','Stock en riesgo',stockRisk().length+' productos requieren reposición.','inventario')]:[]),
+ ...(stockRisk().length?[alertItem('danger','Stock en riesgo',stockRisk().length+' productos requieren reposición.','alertas')]:[]),
  ...(data.tasks.some(t=>!t[1])?[alertItem('caution','Tareas pendientes',data.tasks.filter(t=>!t[1]).length+' tareas por completar.','tareas')]:[]),
- alertItem('info','Proveedor por despachar','Entrega de cafetería programada para las 16:00.','inventario')
+ ...(data.dismissedAlerts.includes('delivery') ? [] : [alertItem('info','Proveedor por despachar','Entrega de cafetería programada para las 16:00.','alertas')])
 ];
 const metric=(label,value,symbol,sub='')=>`<article class="card metric">${icon(symbol)}<span>${label}</span><strong>${value}</strong>${sub?'<div class="metric-note">'+sub+'</div>':''}</article>`;
 const heading=(title,desc,actions='')=>`<div class="heading"><div><h1>${title}</h1><p>${desc}</p></div>${actions}</div>`;
@@ -110,13 +110,13 @@ function finance(){
 const prompts=['¿Cómo van las ventas?','¿Qué debo reponer?','Muéstrame el flujo de caja','¿Qué tareas hay hoy?'];
 function tasks(){
  const done=data.tasks.filter(t=>t[1]).length;
- return heading('Tareas','Revisa y actualiza las tareas del equipo.')+`<section class="card task-summary">${progressRing(done,data.tasks.length)}${tasksList()}</section>`;
+ return heading('Tareas','Revisa y actualiza las tareas del equipo.')+`<section class="card task-summary">${progressRing(done,data.tasks.length)}${tasksList(true)}</section>`+operationalTasks();
 }
 function alertPage(){
- return heading('Alertas','Revisa los avisos de operación de Cangre Boulder.')+`<section class="card alert-stack">${alerts().join('')}</section>`;
+ return heading('Alertas','Revisa los avisos de operación de Cangre Boulder.')+`<section class="card alert-stack">${alerts().join('')}${operationalAlerts()}</section>`;
 }
 function assistant(){
- return heading('Asistente NEXA IA','Consulta los datos de muestra de Cangre Boulder.',badge('Modo simulado'))+
+ return heading('Asistente NEXA IA','Consulta ventas, caja, stock y tareas de este navegador.',badge('Datos de demostración'))+
  `<div class="assistant-grid"><section class="card"><div class="row">${prompts.map(p=>`<button class="btn" data-ask="${p}">${p}</button>`).join('')}</div><div class="chat" id="chat" role="log" aria-label="Conversación">${chat.map(([role,body])=>`<div class="bubble ${role==='me'?'me':''}">${role==='summary'?`<strong>Análisis semanal</strong><div class="sample-kpis"><div>Ventas<strong>${clp(sales.Semana[0])}</strong>${change('+12%')}</div><div>Satisfacción<strong>4,6 / 5</strong><small>126 opiniones</small></div></div><p>${esc(body)}</p><div class="insight"><strong>Recomendación de NEXA</strong><p>Refuerza la atención entre las 18:00 y las 21:00 para reducir las esperas.</p><button class="btn" data-ask="¿Qué tareas hay hoy?">Revisar tareas</button></div>`:esc(body)}</div>`).join('')}</div><form class="composer" id="ask-form"><input name="question" aria-label="Tu pregunta" placeholder="Escribe tu pregunta…" required maxlength="240"><button class="btn primary">Enviar</button></form></section><div><section class="card"><h2>Resumen de la semana</h2><ul class="list"><li class="between"><span>Ventas de la semana (ejemplo)</span><strong>${clp(sales.Semana[0])}</strong></li><li class="between"><span>Flujo de caja</span><strong>${clp(income()-expenses())}</strong></li><li class="between"><span>Productos por reponer</span><strong>${stockRisk().length}</strong></li><li class="between"><span>Satisfacción</span><strong>4,6 / 5</strong></li></ul></section><section class="card"><h2>Sugerencias rápidas</h2><div class="suggestions">${prompts.slice(1).map(p=>`<button class="btn" data-ask="${p}">${icon('asistente')}${p}</button>`).join('')}</div></section></div></div>`;
 }
 function ask(question){
@@ -126,11 +126,13 @@ function ask(question){
   const rows=stockRisk();
   reply=rows.length?'Para llegar al mínimo:\n'+rows.map(p=>`• ${p.name}: ${Math.max(1,p.min-p.stock)} un. (quedan ${p.stock}).`).join('\n'):'Todos los productos tienen stock suficiente para esta revisión.';
  }else if(/caja|finanz|ingreso|egreso/.test(q)){
-  reply=`Ingresos: ${clp(income())}. Egresos: ${clp(expenses())}. Flujo de caja: ${clp(income()-expenses())}.`;
+  reply=cashExplanation(q);
  }else if(/venta/.test(q)){
-  reply=`La serie de ejemplo muestra ${clp(sales.Hoy[0])} hoy y ${clp(sales.Semana[0])} en la semana.`;
+  const weekStart=dateOffset(today(),-6);
+  const recorded=data.sales.filter(s=>s.date>=weekStart&&s.date<=today());
+  reply=`Hoy se registraron ${clp(data.sales.filter(s=>s.date===today()).reduce((sum,s)=>sum+s.total,0))} en ventas. En los últimos siete días hubo ${recorded.length} ventas por ${clp(recorded.reduce((sum,s)=>sum+s.total,0))}.`;
  }else if(/tarea|equipo/.test(q)){
-  const pending=data.tasks.filter(t=>!t[1]).map(t=>t[0]);
+  const pending=data.tasks.filter(t=>!t[1]).map(([name,,assignee,shift,time])=>`${name} (${assignee}, ${shift}, ${time})`);
   reply=pending.length?'Tareas pendientes: '+pending.join(', ')+'.':'Todas las tareas están completadas.';
  }
  chat.push(['me',question],['bot',reply]);
@@ -142,7 +144,7 @@ function render(){
  document.body.dataset.page=page;
  document.querySelector('.top-alert').innerHTML=icon('alertas');
  document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id?'aria-current="page"':''}>${icon(id)}${label}</a>`).join('');
- app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,tareas:tasks,alertas:alertPage,asistente:assistant}[page]());
+ app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,tareas:tasks,alertas:alertPage,asistente:assistant,...operations}[page]());
  const log=document.querySelector('#chat');
  if(log)log.scrollTop=log.scrollHeight;
 }
@@ -203,6 +205,7 @@ app.addEventListener('click',e=>{
  if(d.category!==undefined){category=d.category;render();app.querySelector('.selected[data-category]').focus()}
  if(d.open)openEditor(d.open);
  if(d.move)openEditor('stock',d.move);
+ if(d.replenish)openEditor('stock',d.replenish);
  if(d.ask)ask(d.ask);
 });
 app.addEventListener('input',e=>{
@@ -222,5 +225,5 @@ app.addEventListener('submit',e=>{
  if(q)ask(q);
 });
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
-render();
-</script></body></html>
+</script>
+<script src="operations.js"></script></body></html>
