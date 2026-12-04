@@ -44,7 +44,10 @@ data.tasks.forEach((task, index) => {
 paths.clientes = 'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M21 21v-2a4 4 0 0 0-3-4';
 const operations = {ventas: salesPage, clientes: customersPage, clases: classesPage};
 let cart = [];
-let itemSelection = '';
+let saleQuery = '';
+let saleCustomer = '';
+let saleMethod = '';
+const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const sku = (key) => {
  if (key.startsWith('plan:')) return plans.find(p => p.code === key.slice(5));
  const product = data.products.find(p => p.code === key.slice(4));
@@ -56,36 +59,79 @@ const expectedPayments = (date) => Object.fromEntries(paymentMethods.map(method 
 ]));
 const saleTotal = () => cart.reduce((sum, line) => sum + sku(line.key).price * line.qty, 0);
 const options = (values) => values.map(value => `<option>${esc(value)}</option>`).join('');
-const customerOptions = () => data.customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
 const td = (value) => `<td>${esc(value)}</td>`;
 
 function salesPage() {
  const date = today();
  const expected = expectedPayments(date);
  const total = Object.values(expected).reduce((sum, value) => sum + value, 0);
- const choices = [
-  ...plans.map(p => ['plan:' + p.code, p.name, p.price]),
-  ...data.products.filter(p => p.stock > 0).map(p => ['sku:' + p.code, p.name, sku('sku:' + p.code).price])
- ];
- const checkout = closedToday() ? '<p>La caja de hoy está cerrada.</p>' : `
- <form id="add-cart" class="row">
-  <label>Artículo <select name="item">${choices.map(([key, name, price]) => `<option value="${esc(key)}" ${key === itemSelection ? 'selected' : ''}>${esc(name)} · ${clp(price)}</option>`).join('')}</select></label>
-  ${field('Cantidad', 'qty', 'number', 'min="1" max="999" value="1"')}<button class="btn">Agregar</button>
- </form>
- <ul class="list">${cart.map((line, index) => `<li class="between"><span>${line.qty} × ${esc(sku(line.key).name)}</span><strong>${clp(line.qty * sku(line.key).price)}</strong><button class="btn" data-remove-line="${index}" aria-label="Quitar ${esc(sku(line.key).name)}">Quitar</button></li>`).join('') || '<li>Agrega artículos para iniciar una venta.</li>'}</ul>
- <form id="checkout" class="operation-form">
-  <label>Cliente <select name="customer"><option value="">Venta sin cliente</option>${customerOptions()}</select></label>
-  ${select('Medio de pago', 'method', options(paymentMethods))}
-  <button class="btn primary" ${cart.length ? '' : 'disabled'}>Registrar venta · ${clp(saleTotal())}</button>
- </form>`;
+ const checkout = closedToday()
+  ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
+  : saleWorkspace();
  return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.') +
   `<div class="cards">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
-  <div class="split"><section class="card"><h2>Nueva venta</h2>${checkout}</section>
-  <section class="card"><h2>Cierre de caja</h2>
+  ${checkout}
+  <details class="card operation-section"><summary>Cierre de caja</summary>
   ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${paymentMethods.map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="0" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
-  <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${paymentMethods.map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></section></div>
-  <section class="card"><h2>Ventas registradas</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Medio</th><th>Total</th></tr></thead><tbody>
+  <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${paymentMethods.map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></details>
+  <section class="card operation-section"><h2>Ventas registradas</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Medio</th><th>Total</th></tr></thead><tbody>
   ${[...data.sales].reverse().map(s => `<tr>${td(s.date)}${td(s.lines.map(l => l.qty + ' × ' + l.name).join(', '))}${td(s.method)}${td(clp(s.total))}</tr>`).join('') || '<tr><td colspan="4">Aún no hay ventas registradas.</td></tr>'}</tbody></table></div></section>`;
+}
+
+function saleCatalog() {
+ const query = normalizeSaleText(saleQuery);
+ const groups = [
+  ['Entradas y membresías', plans.map(plan => ['plan:' + plan.code, plan.name, plan.code, plan.type, plan.price, 999])],
+  ['Productos', data.products.map(p => ['sku:' + p.code, p.name, p.code, p.category, sku('sku:' + p.code).price, p.stock])]
+ ];
+ return groups.map(([title, items]) => {
+  const matches = items.filter(([,name,code,category]) => normalizeSaleText([name,code,category].join(' ')).includes(query));
+  if (!matches.length) return '';
+  return `<section><h3>${title}</h3><div class="pos-products">${matches.map(([key,name,,category,price,stock]) => {
+   const available = Math.min(999, stock) - (cart.find(line => line.key === key)?.qty ?? 0);
+   return `<button type="button" class="pos-product" data-add-item="${esc(key)}" ${available > 0 ? '' : 'disabled'}>
+    <span class="pos-product-kind">${esc(category)}</span><strong>${esc(name)}</strong>
+    <span class="between"><b>${clp(price)}</b><span class="pos-add">${available > 0 ? '+ Agregar' : 'Sin unidades'}</span></span>
+   </button>`;
+  }).join('')}</div></section>`;
+ }).join('') || '<p class="pos-empty">No encontramos artículos con esa búsqueda.</p>';
+}
+
+function saleWorkspace() {
+ const quantity = cart.reduce((sum, line) => sum + line.qty, 0);
+ const needsCustomer = cart.some(line => line.key.startsWith('plan:'));
+ return `<div class="pos-layout"><section class="card pos-catalog">
+  <div class="between"><h2>Nueva venta</h2><button type="button" class="btn pos-cart-link" data-show-cart>Ver carrito (${quantity})</button></div>
+  <label class="pos-search">Buscar artículos
+   <input id="sale-search" type="search" placeholder="Nombre, categoría o código" value="${esc(saleQuery)}">
+  </label>
+  <div id="sale-catalog">${saleCatalog()}</div>
+ </section>
+ <section class="card pos-checkout" tabindex="-1">
+  <div class="between"><h2>Carrito</h2>${badge(quantity + (quantity === 1 ? ' artículo' : ' artículos'))}</div>
+  ${cart.length ? `<ul class="list pos-lines">${cart.map(({key, qty}, index) => {
+   const item = sku(key);
+   const name = esc(item.name);
+   return `<li><div class="between"><strong>${name}</strong><b>${clp(qty * item.price)}</b></div>
+    <div class="between"><small>${clp(item.price)} c/u</small><div class="pos-quantity">
+     <button type="button" class="btn" data-decrease-item="${index}" aria-label="Restar una unidad de ${name}">−</button>
+     <span aria-label="Cantidad">${qty}</span>
+     <button type="button" class="btn" data-add-item="${esc(key)}" aria-label="Sumar una unidad de ${name}" ${qty >= Math.min(999, item.product?.stock ?? 999) ? 'disabled' : ''}>+</button>
+     <button type="button" class="btn pos-remove" data-remove-line="${index}" aria-label="Quitar ${name}">Quitar</button>
+    </div></div></li>`;
+  }).join('')}</ul>` : `<div class="pos-empty">${icon('ventas')}<strong>Tu carrito está vacío</strong><span>Elige un artículo para empezar.</span></div>`}
+  <form id="checkout" class="operation-form">
+   <label>Cliente${needsCustomer ? ' (obligatorio para pases y membresías)' : ' (opcional)'}
+    <select name="customer" ${needsCustomer ? 'required' : ''}><option value="">${needsCustomer ? 'Seleccionar cliente' : 'Venta sin cliente'}</option>
+    ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+   </label>
+   <fieldset class="pos-payment"><legend>Medio de pago</legend><div>
+    ${paymentMethods.map(method => `<label><input type="radio" name="method" value="${method}" required ${saleMethod === method ? 'checked' : ''}><span>${method}</span></label>`).join('')}
+   </div></fieldset>
+   <div class="between pos-total"><span>Total a cobrar</span><strong>${clp(saleTotal())}</strong></div>
+   <button class="btn primary pos-confirm" ${cart.length ? '' : 'disabled'}>Confirmar venta</button>
+  </form>
+ </section></div>`;
 }
 
 function passState(pass) {
@@ -123,26 +169,17 @@ function registerSale(form) {
  data.sales.push({id, date, total, method: form.method, customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
- return save();
+ saleCustomer = '';
+ saleMethod = '';
+ saleQuery = '';
+ return 'Venta registrada por ' + clp(total) + '. ' + save();
 }
 
 function operationSubmit(event) {
  const id = event.target.id;
- if (!['add-cart', 'checkout', 'close-cash', 'add-customer', 'add-task'].includes(id)) return;
+ if (!['checkout', 'close-cash', 'add-customer', 'add-task'].includes(id)) return;
  event.preventDefault();
  const f = Object.fromEntries(new FormData(event.target));
- if (id === 'add-cart') {
-  const item = sku(f.item);
-  const line = cart.find(l => l.key === f.item);
-  const qty = Number(f.qty) + (line?.qty ?? 0);
-  itemSelection = f.item;
-  if (!item || qty > 999 || (item.product && qty > item.product.stock)) message = 'La cantidad supera el stock disponible o el máximo.';
-  else {
-   if (line) line.qty = qty;
-   else cart.push({key: f.item, qty});
-   message = 'Artículo agregado.';
-  }
- }
  if (id === 'checkout') message = registerSale(f);
  if (id === 'close-cash') {
   if (closedToday()) message = 'Ya existe un cierre para hoy.';
@@ -170,6 +207,27 @@ function operationSubmit(event) {
 function operationClick(event) {
  const d = event.target.closest('button')?.dataset;
  if (!d) return;
+ if (d.showCart !== undefined) app.querySelector('.pos-checkout').focus();
+ if (d.addItem && !closedToday()) {
+  const item = sku(d.addItem);
+  const line = cart.find(entry => entry.key === d.addItem);
+  const current = line?.qty ?? 0;
+  if (!item || current >= Math.min(999, item.product?.stock ?? 999)) return;
+  if (line) line.qty++;
+  else cart.push({key: d.addItem, qty: 1});
+  message = item.name + ' agregado al carrito.';
+  render();
+  const buttons = [...app.querySelectorAll('[data-add-item]')];
+  buttons.find(button => button.dataset.addItem === d.addItem && !button.disabled)?.focus();
+ }
+ if (d.decreaseItem !== undefined) {
+  const index = Number(d.decreaseItem);
+  const line = cart[index];
+  if (line.qty === 1) cart.splice(index, 1);
+  else line.qty--;
+  render();
+  app.querySelector('[data-decrease-item="' + index + '"]')?.focus();
+ }
  if (d.removeLine !== undefined) {
   cart.splice(Number(d.removeLine), 1);
   render();
@@ -221,6 +279,16 @@ function cashExplanation(question) {
  return `Flujo de los últimos 7 días: ${clp(sum(current))}. Período anterior: ${clp(sum(previous))}. Variación: ${clp(difference)}.\nMovimientos registrados:\n${relevant.map(m => `• ${m.date} · ${m.name} · ${clp(m.amount)}`).join('\n')}`;
 }
 
+app.addEventListener('input', event => {
+ if (event.target.id !== 'sale-search') return;
+ saleQuery = event.target.value;
+ app.querySelector('#sale-catalog').innerHTML = saleCatalog();
+});
+app.addEventListener('change', event => {
+ if (event.target.form?.id !== 'checkout') return;
+ if (event.target.name === 'customer') saleCustomer = event.target.value;
+ if (event.target.name === 'method') saleMethod = event.target.value;
+});
 app.addEventListener('submit', operationSubmit);
 app.addEventListener('click', operationClick);
 
