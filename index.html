@@ -53,7 +53,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(data));return 'Cambi
 const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
-const modules={inicio:'Inicio',ventas:'Ventas',inventario:'Inventario',finanzas:'Finanzas',clientes:'Clientes',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
+const modules={inicio:'Inicio',ventas:'Ventas',inventario:'Inventario',finanzas:'Finanzas',clientes:'Clientes',clases:'Clases',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
 const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros'];
 let page='inicio', range='Hoy', message='', query='', category='', chat=[
  ['me','¿Cómo van las ventas esta semana?'],

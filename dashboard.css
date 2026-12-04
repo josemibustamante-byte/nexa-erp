@@ -116,3 +116,10 @@ body[data-page="asistente"] .workspace { border-color: var(--border); }
 .operation-section { margin-top: 16px; }
 .task-meta { display: block; padding-left: 27px; }
 .btn:disabled { opacity: .55; cursor: default; }
+
+.class-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px; align-items: start; }
+.class-card .icon { color: var(--teal); }
+.class-card h2 { margin: 8px 0 2px; }
+.class-card p + p { margin-top: 10px; }
+.class-card progress { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 750; }

@@ -42,7 +42,7 @@ data.tasks.forEach((task, index) => {
 
 
 paths.clientes = 'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M21 21v-2a4 4 0 0 0-3-4';
-const operations = {ventas: salesPage, clientes: customersPage};
+const operations = {ventas: salesPage, clientes: customersPage, clases: classesPage};
 let cart = [];
 let itemSelection = '';
 const sku = (key) => {
@@ -223,4 +223,91 @@ function cashExplanation(question) {
 
 app.addEventListener('submit', operationSubmit);
 app.addEventListener('click', operationClick);
+
+paths.clases = 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16 M8 16l2-3 2 2 2-3 3 4';
+const classLevels = ['Principiante', 'Intermedio', 'Infantil'];
+data.classes ??= [
+ {id: 'intro', name: 'Iniciación al boulder', level: 'Principiante', instructor: 'Camila', date: dateOffset(today(), 1), time: '18:00', capacity: 8, attendees: ['demo-ana', 'demo-mateo']},
+ {id: 'technique', name: 'Técnica de pies y equilibrio', level: 'Intermedio', instructor: 'Diego', date: dateOffset(today(), 2), time: '19:00', capacity: 6, attendees: ['demo-mateo']},
+ {id: 'kids', name: 'Boulder infantil', level: 'Infantil', instructor: 'Valentina', date: dateOffset(today(), 3), time: '11:00', capacity: 8, attendees: []}
+];
+
+const classStarted = (lesson) => {
+ const time = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit'
+ }).format(new Date());
+ return lesson.date < today() || (lesson.date === today() && lesson.time <= time);
+};
+
+function classesPage() {
+ const lessons = [...data.classes].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+ const upcoming = lessons.filter(lesson => !classStarted(lesson));
+ const free = upcoming.reduce((sum, lesson) => sum + lesson.capacity - lesson.attendees.length, 0);
+ return heading('Clases', 'Agenda de escalada, cupos e inscripciones de Cangre Boulder.') +
+  `<div class="cards">${metric('Próximas clases', upcoming.length, 'clases')}${metric('Inscripciones próximas', upcoming.reduce((sum, l) => sum + l.attendees.length, 0), 'clientes')}${metric('Cupos disponibles', free, 'clases')}</div>
+  <details class="card"><summary>Programar clase</summary><form id="add-class" class="row operation-form">
+  ${field('Nombre de la clase', 'name', 'text', 'maxlength="80"')}${select('Nivel', 'level', options(classLevels))}
+  ${select('Instructor', 'instructor', options(team))}${field('Fecha', 'date', 'date', 'min="' + today() + '"')}${field('Hora', 'time', 'time')}
+  ${field('Cupos', 'capacity', 'number', 'min="1" max="100" value="8"')}<button class="btn primary">Guardar clase</button></form></details>
+  <div class="class-grid operation-section">${lessons.map(classCard).join('')}</div>`;
+}
+
+function classCard(lesson) {
+ const started = classStarted(lesson);
+ const free = lesson.capacity - lesson.attendees.length;
+ const customers = data.customers.filter(c => !lesson.attendees.includes(c.id));
+ return `<section class="card class-card">
+  <div class="between">${icon('clases')}${badge(started ? 'Horario pasado' : free ? free + ' cupos libres' : 'Sin cupos', !started && !free)}</div>
+  <h2>${esc(lesson.name)}</h2>
+  <p class="muted">${esc(lesson.level)} · ${esc(lesson.instructor)}</p>
+  <p><strong>${esc(lesson.date.split('-').reverse().join('/'))} · ${esc(lesson.time)}</strong></p>
+  <progress value="${lesson.attendees.length}" max="${lesson.capacity}" aria-label="Cupos ocupados"></progress>
+  <small>${lesson.attendees.length} de ${lesson.capacity} inscritos</small>
+  <ul class="list">${lesson.attendees.map(id => {
+   const name = data.customers.find(c => c.id === id)?.name ?? 'Cliente';
+   return `<li class="between"><span>${esc(name)}</span>${started ? '' : `<button class="btn" data-cancel-class="${esc(lesson.id)}" data-customer="${esc(id)}" aria-label="Quitar a ${esc(name)}">Quitar</button>`}</li>`;
+  }).join('')}</ul>
+  ${!started && free && customers.length ? `<form class="operation-form" data-enroll-class="${esc(lesson.id)}">
+  ${select('Cliente', 'customer', customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''))}
+  <button class="btn primary">Inscribir</button></form>` : ''}</section>`;
+}
+
+app.addEventListener('submit', event => {
+ const form = event.target;
+ if (form.id !== 'add-class' && !form.dataset.enrollClass) return;
+ event.preventDefault();
+ const values = Object.fromEntries(new FormData(form));
+ if (form.id === 'add-class') {
+  const lesson = {...values, name: values.name.trim(), capacity: Number(values.capacity), attendees: []};
+  if (!lesson.name || classStarted(lesson)) {
+   message = 'Ingresa un nombre y un horario futuro.';
+   app.querySelector('#notice').textContent = message;
+   return;
+  }
+  lesson.id = globalThis.crypto.randomUUID();
+  data.classes.push(lesson);
+ } else {
+  const lesson = data.classes.find(c => c.id === form.dataset.enrollClass);
+  if (!lesson || classStarted(lesson) || lesson.attendees.length >= lesson.capacity ||
+   lesson.attendees.includes(values.customer) || !data.customers.some(c => c.id === values.customer)) {
+   message = 'El cliente o el cupo ya no está disponible.';
+   render();
+   return;
+  }
+  lesson.attendees.push(values.customer);
+ }
+ message = save();
+ render();
+});
+
+app.addEventListener('click', event => {
+ const action = event.target.closest('[data-cancel-class]')?.dataset;
+ if (!action) return;
+ const lesson = data.classes.find(c => c.id === action.cancelClass);
+ if (!lesson || classStarted(lesson)) return;
+ lesson.attendees = lesson.attendees.filter(id => id !== action.customer);
+ message = save();
+ render();
+});
+
 render();
