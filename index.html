@@ -8,7 +8,7 @@
 :root{--navy:#0b1e31;--ink:#102238;--muted:#526579;--teal:#087f83;--mint:#dbf8f1;--border:#e1e8ee;--bg:#f5f8fa}*{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button{cursor:pointer}a{color:var(--teal);text-decoration:none;font-weight:650}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.055em}h2{font-size:19px;letter-spacing:-.035em}small,.muted{color:var(--muted)}.shell{display:grid;grid-template-columns:226px minmax(0,1fr);min-height:100vh}aside{background:var(--navy);color:white;padding:27px 17px;display:flex;flex-direction:column;gap:34px}.brand{display:flex;align-items:center;gap:12px;margin:0 9px}.mark{display:grid;place-items:center;background:linear-gradient(135deg,#1be1c8,#067eab);width:43px;height:43px;border-radius:12px;font-size:26px;font-weight:900;font-style:italic;color:#082438}.brand b{display:block;font-size:26px;line-height:1;letter-spacing:.03em}.brand small{font-size:10px;color:#d3e5ee;letter-spacing:.29em}nav{display:grid;gap:7px}nav a{color:#d2dfe8;padding:12px;border-radius:10px;display:flex;gap:11px;align-items:center;font-size:14px}nav a[aria-current=page]{background:#087e83;color:white}nav a:hover{background:#146777}.workspace{margin-top:auto;border:1px solid #2c4357;border-radius:12px;padding:13px;color:#d4e7ef}.top{height:67px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--border);background:white;display:flex;justify-content:space-between;align-items:center;gap:12px}.top span{background:var(--mint);color:#096557;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}main{padding:26px clamp(16px,3vw,36px) 38px;max-width:1700px;margin:auto}.heading,.between{display:flex;align-items:center;justify-content:space-between;gap:13px}.heading{margin-bottom:22px;flex-wrap:wrap}.heading p{color:var(--muted);margin-top:3px}.cards,.home-grid,.split{display:grid;gap:16px}.cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.home-grid{grid-template-columns:minmax(0,1fr) 280px}.split{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.card{min-width:0;background:white;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 3px 9px #0b223307}.metric{display:flex;flex-direction:column;gap:6px}.metric strong{font-size:clamp(19px,2.2vw,29px);letter-spacing:-.055em}.icon{display:inline-grid;place-items:center;width:24px;height:24px;flex:none}.icon svg{width:20px;height:20px}.metric .icon{width:35px;height:35px;color:var(--teal);background:var(--mint);border-radius:9px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.btn,input,select{border:1px solid var(--border);border-radius:9px;background:white;color:var(--ink);padding:9px 12px}.btn:hover{border-color:var(--teal)}.primary,.btn.selected{background:var(--teal);color:white;border-color:var(--teal);font-weight:700}.list{list-style:none;padding:0;margin:12px 0 0}.list li{padding:10px 0;border-bottom:1px solid #eef2f5}.list li:last-child{border:0}.badge{white-space:nowrap;background:var(--mint);color:#086750;padding:4px 9px;border-radius:30px;font-size:12px;font-weight:700}.warn{background:#ffeded;color:#a92837}.chart{margin-top:13px}.chart svg{width:100%;display:block}.labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.promo{background:radial-gradient(ellipse at 15% 0%,#075962,transparent 65%),var(--navy);color:white;align-self:start;padding:22px}.promo p{color:#b9d1df;margin:8px 0 17px}.promo .icon{color:#4ff3db}.wave{width:100%;height:75px;display:block;margin-bottom:12px}.promo .btn{width:100%;margin:5px 0}.promo .primary{background:#53ebd6;color:#072838;border-color:#53ebd6}.table-wrap{overflow:auto;margin-top:13px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid var(--border)}th{background:#eff4f7;font-size:13px}.tools{margin-bottom:12px}.tools input{flex:1;min-width:170px}.task input{accent-color:var(--teal);margin-right:8px}.chat{display:grid;gap:10px;max-height:460px;overflow:auto;margin:15px 0}.bubble{background:#f0f5f8;border-radius:12px;padding:12px 15px;max-width:90%;white-space:pre-wrap}.bubble.me{background:var(--mint);justify-self:end}.composer{display:flex;gap:8px}.composer input{min-width:0;flex:1}dialog{border:1px solid var(--border);border-radius:16px;color:var(--ink);width:min(440px,calc(100% - 30px));padding:22px}dialog::backdrop{background:#07192b88}dialog form,dialog label{display:grid;gap:8px}dialog form{gap:13px}progress{width:100%;accent-color:var(--teal)}.bars{height:174px;display:flex;align-items:stretch;justify-content:space-around;gap:5px;border-bottom:1px solid var(--border);margin-top:16px;background:repeating-linear-gradient(to top,transparent 0 32px,#eff3f5 33px 34px)}.bar-group{display:flex;align-items:end;gap:4px;width:12%;justify-content:center}.bar-group i{width:42%;border-radius:5px 5px 0 0;background:#14ad99}.bar-group i+i{background:#afc2d1}.notice{min-height:1.4em;color:#096557;margin-bottom:5px}.quiet{font-size:13px;margin-top:10px}
 @media(max-width:1150px){.home-grid{grid-template-columns:1fr}.promo{max-width:none}.wave{height:55px}}@media(max-width:850px){.shell{grid-template-columns:1fr}aside{position:static;padding:13px;gap:13px}.workspace{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:8px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:570px){.split{grid-template-columns:1fr}.card{padding:13px}.top{height:54px}.cards{gap:8px}main{padding-top:16px}}
 </style>
-<link rel="stylesheet" href="dashboard.css?v=inventario-7">
+<link rel="stylesheet" href="dashboard.css?v=finanzas-8">
 </head>
 <body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><div class="row"><span>Datos ficticios</span><a class="top-alert" href="#alertas" aria-label="Ver alertas">♧</a><b class="avatar" aria-label="Equipo NEXA">CB</b></div></header><main id="app"></main></div></div>
 <dialog id="editor"></dialog>
@@ -120,14 +120,70 @@ function inventory(){
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  <div id="inventory-results">${inventoryResults()}</div></section>`;
 }
+let financeMonth='';
+let financeSpan=6;
+const financeLabel=(month,style='long')=>new Intl.DateTimeFormat('es-CL',{month:style,...(style==='long'?{year:'numeric'}:{}),timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z'));
+function shiftMonth(month,offset){
+ const [year,number]=month.split('-').map(Number);
+ return new Date(Date.UTC(year,number-1+offset,1)).toISOString().slice(0,7);
+}
+function financeChart(series){
+ const width=640, baseline=155, height=126;
+ const max=Math.max(1,...series.flatMap(row=>[row.income,row.expenses]));
+ const x=i=>42+(i+.5)*(width-47)/series.length;
+ const size=Math.min(22,210/series.length);
+ const points=series.map((row,i)=>[x(i),baseline-(row.income-row.expenses)/max*height]);
+ const chartBottom=Math.max(180,...points.map(([,y])=>y+14));
+ return `<div class="finance-chart-wrap"><svg class="finance-chart" viewBox="0 0 ${width} ${chartBottom}" role="img" aria-label="Evolución de ingresos, egresos y flujo de caja en ${series.length} meses">
+ ${[0,.25,.5,.75,1].map(v=>`<path d="M42 ${baseline-v*height}H635" class="finance-gridline"/><text x="3" y="${baseline-v*height+4}">${v?('$'+(max*v/1000000).toLocaleString('es-CL',{maximumFractionDigits:2})+' M'):'$0'}</text>`).join('')}
+ ${series.map((row,i)=>`<g><title>${financeLabel(row.month)} · Ingresos ${clp(row.income)} · Egresos ${clp(row.expenses)} · Flujo ${clp(row.income-row.expenses)}</title>
+ <rect x="${x(i)-size-1}" y="${baseline-row.income/max*height}" width="${size}" height="${row.income/max*height}" rx="2" class="finance-income-bar"/>
+ <rect x="${x(i)+1}" y="${baseline-row.expenses/max*height}" width="${size}" height="${row.expenses/max*height}" rx="2" class="finance-expense-bar"/>
+ <text x="${x(i)}" y="173" text-anchor="middle">${financeLabel(row.month,'short')}</text></g>`).join('')}
+ <polyline points="${points.map(pair=>pair.join(',')).join(' ')}" class="finance-cash-line"/>
+ ${points.map(([px,py])=>`<circle cx="${px}" cy="${py}" r="3.5" class="finance-cash-point"/>`).join('')}</svg></div>`;
+}
 function finance(){
  const goal=15000000;
- return heading('Finanzas','Controla ingresos, egresos y flujo de caja.','<button class="btn primary" data-open="cash">+ Registrar movimiento</button>')+
- `<div class="cards">${metric('Ingresos',clp(income()),'finanzas')}${metric('Egresos',clp(expenses()),'finanzas')}${metric('Flujo de caja',clp(income()-expenses()),'finanzas')}${metric('Meta del mes',clp(goal),'finanzas',`<progress value="${income()}" max="${goal}" aria-label="Avance de la meta"></progress> ${Math.round(income()/goal*100)}%`)}</div>
- <div class="finance-grid"><div><section class="card"><h2>Evolución mensual</h2><p class="muted">Ingresos, egresos y flujo de caja</p><div class="bars" aria-hidden="true">${[[50,34],[55,38],[61,43],[70,49],[79,58],[83,61]].map(([a,b])=>`<div class="bar-group"><i style="height:${a}%"></i><i style="height:${b}%"></i></div>`).join('')}<svg class="cash-line" viewBox="0 0 600 174" preserveAspectRatio="none"><polyline points="50,143 150,139 250,133 350,128 450,119 550,112"/></svg></div><div class="labels"><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dic</span><span>Ene</span></div><p class="quiet muted"><span class="legend income">Ingresos</span><span class="legend expenses">Egresos</span><span class="legend cash">Flujo de caja</span></p></section>
- <section class="card"><h2>Movimientos registrados</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>${[...data.movements].sort((a,b)=>b.date.localeCompare(a.date)).map(m=>`<tr><td>${esc(m.date.split('-').reverse().join('/'))}</td><td>${esc(m.name)}</td><td>${badge(m.amount>0?'Ingreso':'Egreso',m.amount<0)}</td><td><strong>${clp(m.amount)}</strong></td></tr>`).join('')}</tbody></table></div></section></div>
- <div><section class="card"><h2>Alertas financieras</h2><div class="alert-stack">${alertItem('danger','Gasto fuera de lo habitual','Los insumos subieron un 42% en la serie de demostración.','alertas')}${alerts().filter((_,i)=>i===0&&stockRisk().length).join('')}</div></section>
- <section class="card"><h2>${icon('asistente')} Asistente NEXA</h2><div class="insight"><strong>Recomendación del mes</strong><p>Revisa los gastos de cafetería y prioriza los productos con mayor rotación antes de hacer el próximo pedido.</p></div><button class="btn primary" data-ask="Muéstrame el flujo de caja">Analizar flujo de caja</button></section></div></div>`;
+ const now=today().slice(0,7);
+ const months=[...new Set([now,...data.movements.map(m=>m.date.slice(0,7))])].sort().reverse();
+ const selected=financeMonth||months[0];
+ const totals=new Map();
+ for(const move of data.movements){
+  const month=move.date.slice(0,7);
+  const row=totals.get(month)||{income:0,expenses:0};
+  row.income+=Math.max(0,move.amount);
+  row.expenses+=Math.max(0,-move.amount);
+  totals.set(month,row);
+ }
+ const series=Array.from({length:financeSpan},(_,i)=>{
+  const month=shiftMonth(selected,i-financeSpan+1);
+  return {month,income:0,expenses:0,...totals.get(month)};
+ });
+ const current=series.at(-1), previous=series.at(-2);
+ const flow=current.income-current.expenses;
+ const delta=(value,base)=>base?`${Math.round((value-base)/base*100)}% vs. mes anterior`:'';
+ const movements=data.movements.filter(m=>m.date.startsWith(selected+'-')).sort((a,b)=>b.date.localeCompare(a.date));
+ const risks=stockRisk().length;
+ const notices=[
+  ...(current.expenses>previous.expenses*1.2&&previous.expenses>0?[alertItem('danger','Aumento de egresos','Subieron '+delta(current.expenses,previous.expenses)+'.','finanzas')]:[]),
+  ...(flow<0?[alertItem('danger','Flujo de caja negativo','Los egresos superan los ingresos del mes.','finanzas')]:[]),
+  ...(risks?[alertItem('caution','Stock en riesgo',risks+' productos requieren reposición.','inventario')]:[])
+ ];
+ return heading('Finanzas','Controla ingresos, egresos y flujo de caja.',`<div class="row">
+ <select id="finance-month" aria-label="Mes de Finanzas">${months.map(month=>`<option value="${month}" ${month===selected?'selected':''}>${financeLabel(month)}</option>`).join('')}</select>
+ <button class="btn primary" data-open="cash">+ Registrar movimiento</button></div>`)+
+ `<div class="cards finance-metrics">${metric('Ingresos del mes',clp(current.income),'finanzas',delta(current.income,previous.income))}
+ ${metric('Egresos del mes',clp(current.expenses),'finanzas',delta(current.expenses,previous.expenses))}
+ ${metric('Flujo de caja',`<span class="${flow<0?'finance-negative':'finance-positive'}">${clp(flow)}</span>`,'finanzas','Ingresos − egresos')}
+ ${metric('Meta del mes',clp(goal),'finanzas',`<progress value="${current.income}" max="${goal}" aria-label="Avance de la meta"></progress> ${Math.round(current.income/goal*100)}%`)}</div>
+ <div class="finance-grid"><div><section class="card"><div class="between finance-chart-header"><div><h2>Evolución mensual</h2><p class="muted">Ingresos, egresos y flujo de caja</p></div>
+ <div class="row">${[6,12].map(count=>`<button class="btn ${count===financeSpan?'selected':''}" data-finance-span="${count}" aria-pressed="${count===financeSpan}">${count} meses</button>`).join('')}</div></div>
+ ${financeChart(series)}<p class="quiet muted finance-legend"><span class="legend income">Ingresos</span><span class="legend expenses">Egresos</span><span class="legend cash">Flujo de caja</span></p></section>
+ <section class="card"><h2>Movimientos del mes</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>
+ ${movements.map(m=>`<tr><td>${esc(m.date.split('-').reverse().join('/'))}</td><td>${esc(m.name)}</td><td>${badge(m.amount>0?'Ingreso':'Egreso',m.amount<0)}</td><td><strong class="${m.amount<0?'finance-negative':'finance-positive'}">${clp(m.amount)}</strong></td></tr>`).join('')||'<tr><td colspan="4">Sin movimientos en este mes.</td></tr>'}</tbody></table></div></section></div>
+ <div><section class="card"><div class="between"><h2>${icon('alertas')} Alertas ${badge(notices.length,notices.length>0)}</h2><a href="#alertas">Ver todas</a></div><div class="alert-stack">${notices.join('')||'<p class="muted">Sin alertas para este mes.</p>'}</div></section>
+ <section class="card"><h2>${icon('asistente')} Asistente NEXA</h2><div class="insight"><strong>${financeLabel(selected)}</strong><p>${movements.length?`El flujo registrado es de ${clp(flow)} en ${movements.length} movimientos. ${flow<0?'Revisa los egresos con mayor impacto.':'Revisa el detalle antes de ajustar la meta.'}`:'Registra un movimiento para ver el resumen del mes.'}</p></div><button class="btn primary" data-ask="Muéstrame el flujo de caja">Consultar flujo reciente</button></section></div></div>`;
 }
 const prompts=['¿Cómo van las ventas?','¿Qué debo reponer?','Muéstrame el flujo de caja','¿Qué tareas hay hoy?'];
 function tasks(){
@@ -210,6 +266,7 @@ editor.addEventListener('submit',e=>{
   product.stock=next;
  }else if(kind==='cash'){
   if(!f.name.trim())return error('Escribe una descripción.');
+  if(page==='finanzas')financeMonth=f.date.slice(0,7);
   data.movements.unshift({name:f.name.trim(),date:f.date,amount:(f.type==='in'?1:-1)*Number(f.amount)});
  }else{
   if(!code)return error('Ingresa un código.');
@@ -240,6 +297,7 @@ app.addEventListener('click',e=>{
   const controls=[...results.querySelectorAll('[data-inventory-page]')].filter(control=>!control.disabled);
   (forward?controls.at(-1):controls[0])?.focus();
  }
+ if(d.financeSpan){financeSpan=Number(d.financeSpan);render();app.querySelector('[data-finance-span].selected').focus()}
  if(d.open)openEditor(d.open);
  if(d.move)openEditor('stock',d.move);
  if(d.replenish)openEditor('stock',d.replenish);
@@ -249,6 +307,7 @@ app.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;inventoryPage=1;app.querySelector('#inventory-results').innerHTML=inventoryResults()}
 });
 app.addEventListener('change',e=>{
+ if(e.target.id==='finance-month'){financeMonth=e.target.value;render();app.querySelector('#finance-month').focus()}
  if(e.target.id==='category'){category=e.target.value;inventoryPage=1;render();app.querySelector('#category').focus()}
  if(e.target.dataset.task!==undefined){
   const index=e.target.dataset.task;

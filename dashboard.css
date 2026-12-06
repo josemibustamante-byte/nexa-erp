@@ -286,3 +286,20 @@ body[data-page="inventario"] .shell > aside { background: linear-gradient(160deg
 .category-tag[data-kind="Equipamiento"] { background: #eeebff; color: #503fa0; }
 .category-tag[data-kind="Limpieza"] { background: #e3f4eb; color: #286248; }
 .category-tag[data-kind="Merchandising"] { background: #fbe9f4; color: #85426a; }
+
+body[data-page="finanzas"] { --bg: #f8fafc; }
+body[data-page="finanzas"] .shell > aside { background: linear-gradient(160deg, #06182b, #0a243a); }
+.finance-metrics .metric:nth-child(2) .icon { color: #a52832; background: #fce7e8; }
+.finance-positive { color: #176645; }
+.finance-negative { color: #a52832; }
+.finance-chart-header { flex-wrap: wrap; }
+.finance-chart-header .selected { background: #0b2035; border-color: #0b2035; }
+.finance-chart-wrap { margin-top: 13px; overflow: auto; }
+.finance-chart { display: block; width: 100%; min-width: 420px; }
+.finance-chart text { fill: #405365; font: 11px system-ui, sans-serif; }
+.finance-gridline { stroke: #e2e9ee; }
+.finance-income-bar { fill: #079785; }
+.finance-expense-bar { fill: #b3c5d6; }
+.finance-cash-line { fill: none; stroke: #164e55; stroke-width: 2; }
+.finance-cash-point { fill: white; stroke: #164e55; stroke-width: 2; }
+.finance-legend { display: flex; justify-content: center; flex-wrap: wrap; }
