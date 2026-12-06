@@ -267,3 +267,22 @@ body[data-page="inicio"] .mark { background: #39e1da; color: #062b3f; }
   color: #07303c;
   box-shadow: 0 3px 18px #38e9db45;
 }
+
+body[data-page="inventario"] { --bg: #f8fafc; }
+body[data-page="inventario"] .shell > aside { background: linear-gradient(160deg, #06182b, #0a243a); }
+.inventory-cards .metric:nth-child(1) .icon { color: #185aae; background: #e9f3ff; }
+.inventory-cards .metric:nth-child(2) { background: #f2faf5; }
+.inventory-cards .metric:nth-child(2) .icon { color: #237245; background: #def4e6; }
+.inventory-cards .metric:nth-child(3) .icon, .inventory-cards .metric:nth-child(4) .icon { color: #a42935; background: #fce6e7; }
+.inventory-table .tools select { flex: 1; min-width: min(100%, 250px); }
+.inventory-table .tools input { min-width: min(100%, 250px); }
+.inventory-table .table-wrap { border: 1px solid var(--border); border-radius: 12px; }
+.inventory-table tbody tr:last-child td { border-bottom: 0; }
+.inventory-sort { border: 0; background: transparent; color: inherit; padding: 0; font: inherit; font-weight: 700; }
+.inventory-sort span { margin-left: 3px; color: var(--muted); }
+.inventory-footer { flex-wrap: wrap; margin-top: 12px; }
+.inventory-footer span { font-size: 14px; }
+.category-tag[data-kind="Snacks"] { background: #fff1d7; color: #855018; }
+.category-tag[data-kind="Equipamiento"] { background: #eeebff; color: #503fa0; }
+.category-tag[data-kind="Limpieza"] { background: #e3f4eb; color: #286248; }
+.category-tag[data-kind="Merchandising"] { background: #fbe9f4; color: #85426a; }
