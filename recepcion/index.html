@@ -75,10 +75,15 @@ function registration(){
 }
 function ready(){
  const code=rut;
- update(data=>{if(!data.queue.includes(code))data.queue.push(code)});
+ update(data=>{
+  if(data.queue.includes(code))return;
+  data.queue.push(code);
+  data.arrivals??={};
+  data.arrivals[code]=new Date().toISOString();
+ });
  rut='';
  app.innerHTML=page('Adelante',`<p class="success" role="status"><strong>Usted ya tiene su ficha firmada.</strong></p>
- <p>Acércate a recepción para confirmar tu pase.</p><button data-start>Volver al inicio</button>`);
+ <p>Ingreso registrado. Acércate a recepción para confirmar tu pase.</p><button data-start>Volver al inicio</button>`);
  clearTimeout(resetTimer);
  resetTimer=setTimeout(start,7000);
 }
@@ -87,15 +92,19 @@ function reception(){
  rut='';
  const data=read();
  const paid=data.entries.filter(entry=>entry.kind==='paid').length;
+ const free=data.entries.filter(entry=>entry.kind==='free').length;
+ const existing=data.entries.length-paid-free;
  app.innerHTML=page('Recepción de prueba',`
  <p class="note">Registro local de la tablet. Puedes descargarlo para abrirlo en Excel.</p>
- <p><strong>${paid} pases pagados · ${data.entries.length-paid} canjes · ${money(paid*ticketPrice)}</strong></p>
+ <p><strong>${data.queue.length} pendientes · ${paid} pases pagados · ${free} canjes</strong></p>
+ <p>Ingresos por pases diarios: <strong>${money(paid*ticketPrice)}</strong> · ${existing} ingresos con pase previo</p>
  <p class="success" role="status">${esc(message)}</p>
  <div class="queue">${data.queue.map(code=>{
   const person=data.people[code];
   const eligible=person.paid-person.free*5>=5;
-  return `<section class="ticket"><h2>${esc(person.name)}</h2><p>${eligible?'Pase gratis disponible':(person.paid-person.free*5)+' de 5 pases pagados'}</p>
-  <div class="actions"><button data-paid="${code}">Confirmar pago · ${money(ticketPrice)}</button>
+  return `<section class="ticket"><h2>${esc(person.name)}</h2><p><strong>Ingreso pendiente</strong> · ${eligible?'Pase gratis disponible':(person.paid-person.free*5)+' de 5 pases pagados'}</p>
+  <div class="actions"><button data-paid="${code}">Confirmar pase diario · ${money(ticketPrice)}</button>
+  <button class="secondary" data-existing="${code}">Mensualidad o ticket previo</button>
   ${eligible?`<button class="secondary" data-free="${code}">Canjear pase gratis</button>`:''}</div></section>`;
  }).join('')||'<p>No hay solicitudes pendientes.</p>'}</div>
  <p class="actions"><button class="secondary" data-export>Descargar clientes (CSV)</button><a class="link secondary" href="#">Abrir pantalla de ingreso</a></p>`);
@@ -161,17 +170,19 @@ app.addEventListener('click',event=>{
  if(!button)return;
  if(button.hasAttribute('data-export')){exportClients();return;}
  if(button.hasAttribute('data-start')){start();return;}
- const code=button.dataset.paid??button.dataset.free;
+ const code=button.dataset.paid??button.dataset.free??button.dataset.existing;
  if(!code||location.hash!=='#recepcion')return;
- const kind=button.dataset.free?'free':'paid';
+ const kind=button.dataset.existing?'existing':button.dataset.free?'free':'paid';
  message='';
  update(data=>{
   const person=data.people[code];
   if(!data.queue.includes(code)||!person||(kind==='free'&&person.paid-person.free*5<5))return;
-  person[kind]++;
-  data.entries.push({code,kind,at:new Date().toISOString()});
+  if(kind!=='existing')person[kind]++;
+  const at=new Date().toISOString();
+  data.entries.push({code,kind,at,arrivedAt:data.arrivals?.[code]??at,amount:kind==='paid'?ticketPrice:0});
+  if(data.arrivals)delete data.arrivals[code];
   data.queue=data.queue.filter(entry=>entry!==code);
-  message=kind==='free'?'Pase gratis canjeado.':'Pase pagado registrado.';
+  message=kind==='existing'?'Ingreso registrado con pase previo.':kind==='free'?'Pase gratis canjeado.':'Pago vinculado al ingreso.';
  });
  reception();
 });
