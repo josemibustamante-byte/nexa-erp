@@ -56,13 +56,13 @@ function start(){
  clearTimeout(resetTimer);
  rut='';
  app.innerHTML=page('Ingresa tu RUT',`<form id="lookup"><label for="rut">RUT de prueba</label>
- <input id="rut" name="rut" placeholder="11.111.111-1" autocomplete="off" spellcheck="false" maxlength="14" required>
+ <input id="rut" name="rut" placeholder="11111111-1" autocomplete="off" spellcheck="false" maxlength="14" required>
  <button>Continuar</button><p class="error" id="error" role="alert"></p></form>`);
 }
 function registration(){
  app.innerHTML=page('Completa tu ficha',`<form id="registration" autocomplete="off">
  <label>Nombre de prueba <input name="name" maxlength="80" required></label>
- <label>RUT <input name="rut" value="${rut[0]}${rut[1]}.${rut.slice(2,5)}.${rut.slice(5,8)}-${rut.at(-1)}" readonly></label>
+ <label>RUT <input name="rut" value="${rut.slice(0,-1)}-${rut.at(-1)}" readonly></label>
  <label>Correo de prueba <input name="email" type="email" placeholder="demo@example.test" maxlength="100" required></label>
  <details><summary>Abrir ficha de términos de prueba</summary>
  <p>Simulación de lectura de reglas y riesgos del boulder. El texto es de demostración y carece de efecto legal.</p></details>
@@ -108,8 +108,10 @@ app.addEventListener('submit',event=>{
  const error=form.querySelector('#error');
  try{
   if(form.id==='lookup'){
-   rut=String(values.get('rut')).replace(/[.\s-]/g,'');
-   if(!Object.hasOwn(samples,rut)){error.textContent='Usa un RUT ficticio: 11.111.111-1 o 22.222.222-2.';return;}
+   const entered=String(values.get('rut')).trim();
+   if(!/^\d{7,8}-[0-9kK]$/.test(entered)){error.textContent='Escribe el RUT sin puntos y con guion. Ejemplo: 11111111-1.';return;}
+   rut=entered.replace('-','');
+   if(!Object.hasOwn(samples,rut)){error.textContent='Usa un RUT ficticio: 11111111-1 o 22222222-2.';return;}
    if(read().people[rut]?.formVersion==='demo-1')ready();
    else registration();
   }
