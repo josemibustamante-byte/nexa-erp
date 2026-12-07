@@ -39,8 +39,7 @@ summary {cursor:pointer;font-weight:750}
 'use strict';
 const app=document.querySelector('#app');
 const key='nexa-recepcion-demo-v1';
-const samples={'111111111':'Demo Primera Visita','222222222':'Demo Pase Gratis'};
-const initial={people:{'222222222':{name:samples['222222222'],email:'premio@example.test',confirmedAt:'demo',formVersion:'demo-1',paid:5,free:0}},queue:[],entries:[]};
+const initial={people:{'222222222':{name:'Demo Pase Gratis',email:'premio@example.test',confirmedAt:'demo',formVersion:'demo-1',paid:5,free:0}},queue:[],entries:[]};
 const ticketPrice=6500;
 let rut='', message='', resetTimer;
 const esc=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -55,15 +54,16 @@ function update(change){
 function start(){
  clearTimeout(resetTimer);
  rut='';
- app.innerHTML=page('Ingresa tu RUT',`<form id="lookup"><label for="rut">RUT de prueba</label>
+ app.innerHTML=page('Ingresa tu RUT',`<form id="lookup"><label for="rut">RUT</label>
  <input id="rut" name="rut" placeholder="11111111-1" autocomplete="off" spellcheck="false" maxlength="14" required>
  <button>Continuar</button><p class="error" id="error" role="alert"></p></form>`);
 }
 function registration(){
  app.innerHTML=page('Completa tu ficha',`<form id="registration" autocomplete="off">
- <label>Nombre de prueba <input name="name" maxlength="80" required></label>
+ <label>Nombre <input name="name" maxlength="80" required></label>
  <label>RUT <input name="rut" value="${rut.slice(0,-1)}-${rut.at(-1)}" readonly></label>
- <label>Correo de prueba <input name="email" type="email" placeholder="demo@example.test" maxlength="100" required></label>
+ <label>Correo <input name="email" type="email" placeholder="nombre@correo.cl" maxlength="100" required></label>
+ <p class="note">Tu nombre, RUT y correo quedan guardados en este navegador para identificar tu ficha y llevar el registro de pases. Recepción puede exportar el registro.</p>
  <details><summary>Abrir ficha de términos de prueba</summary>
  <p>Simulación de lectura de reglas y riesgos del boulder. El texto es de demostración y carece de efecto legal.</p></details>
  <label class="check"><input name="accept" type="checkbox" required> Acepto la ficha de prueba.</label>
@@ -85,7 +85,7 @@ function reception(){
  const data=read();
  const paid=data.entries.filter(entry=>entry.kind==='paid').length;
  app.innerHTML=page('Recepción de prueba',`
- <p class="note">Solo datos ficticios. Este panel usa el mismo navegador que la tablet.</p>
+ <p class="note">Registro local de la tablet. Puedes descargarlo para abrirlo en Excel.</p>
  <p><strong>${paid} pases pagados · ${data.entries.length-paid} canjes · ${money(paid*ticketPrice)}</strong></p>
  <p class="success" role="status">${esc(message)}</p>
  <div class="queue">${data.queue.map(code=>{
@@ -95,7 +95,26 @@ function reception(){
   <div class="actions"><button data-paid="${code}">Confirmar pago · ${money(ticketPrice)}</button>
   ${eligible?`<button class="secondary" data-free="${code}">Canjear pase gratis</button>`:''}</div></section>`;
  }).join('')||'<p>No hay solicitudes pendientes.</p>'}</div>
- <p><a class="link secondary" href="#">Abrir pantalla de ingreso</a></p>`);
+ <p class="actions"><button class="secondary" data-export>Descargar clientes (CSV)</button><a class="link secondary" href="#">Abrir pantalla de ingreso</a></p>`);
+}
+function exportClients(){
+ const rows=[['RUT','Nombre','Correo','Fecha de aceptación','Versión de ficha','Pases pagados','Canjes']];
+ for(const [code,person] of Object.entries(read().people)){
+  if(person.confirmedAt==='demo')continue;
+  rows.push([code.slice(0,-1)+'-'+code.at(-1),person.name,person.email,person.confirmedAt,person.formVersion,person.paid,person.free]);
+ }
+ const cell=value=>{
+  const text=String(value??'');
+  const safe=/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)?"'"+text:text;
+  return '"'+safe.replaceAll('"','""')+'"';
+ };
+ const csv='\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='clientes-cangre-boulder.csv';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function route(){
  if(location.hash==='#recepcion')reception();
@@ -110,16 +129,20 @@ app.addEventListener('submit',event=>{
   if(form.id==='lookup'){
    const entered=String(values.get('rut')).trim();
    if(!/^\d{7,8}-[0-9kK]$/.test(entered)){error.textContent='Escribe el RUT sin puntos y con guion. Ejemplo: 11111111-1.';return;}
-   rut=entered.replace('-','');
-   if(!Object.hasOwn(samples,rut)){error.textContent='Usa un RUT ficticio: 11111111-1 o 22222222-2.';return;}
+   const [number,check]=entered.toUpperCase().split('-');
+   const digits=String(Number(number));
+   const sum=[...digits].reverse().reduce((total,digit,index)=>total+Number(digit)*(2+index%6),0);
+   const verifier='0123456789K'[(11-sum%11)%11];
+   if(Number(number)===0||verifier!==check){error.textContent='Revisa el dígito verificador del RUT.';return;}
+   rut=digits+check;
    if(read().people[rut]?.formVersion==='demo-1')ready();
    else registration();
   }
   if(form.id==='registration'){
    const name=String(values.get('name')).trim();
    const email=String(values.get('email')).trim();
-   if(!name||!email.toLowerCase().endsWith('@example.test')||!values.has('accept')){
-    error.textContent='Usa un nombre ficticio, un correo @example.test y acepta la ficha.';return;
+   if(!name||!email||!values.has('accept')){
+    error.textContent='Completa tu nombre y correo, y acepta la ficha.';return;
    }
    const code=rut;
    update(data=>{data.people[code]??={name,email,confirmedAt:new Date().toISOString(),formVersion:'demo-1',paid:0,free:0}});
@@ -130,6 +153,7 @@ app.addEventListener('submit',event=>{
 app.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(!button)return;
+ if(button.hasAttribute('data-export')){exportClients();return;}
  if(button.hasAttribute('data-start')){start();return;}
  const code=button.dataset.paid??button.dataset.free;
  if(!code||location.hash!=='#recepcion')return;
