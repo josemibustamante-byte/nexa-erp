@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingreso · Cangre Boulder</title>
+<style>
+:root {color-scheme:light;--ink:#0b2035;--teal:#087b76;--line:#d4e3e8;font:16px/1.5 system-ui,sans-serif}
+* {box-sizing:border-box}
+body {margin:0;color:var(--ink);background:#edf5f6;min-height:100dvh;display:grid;place-items:center;padding:24px}
+main {width:min(100%,570px);padding:clamp(20px,5vw,42px);background:white;border:1px solid var(--line);border-radius:24px;box-shadow:0 14px 42px #09283c12}
+.brand {letter-spacing:.11em;color:var(--teal);font-weight:800;margin:0 0 10px}
+h1 {font-size:clamp(28px,6vw,40px);line-height:1.12;margin:0 0 16px}
+h2 {font-size:18px;margin:0}
+p {margin:0 0 14px}
+form,.queue {display:grid;gap:14px}
+label {display:grid;gap:5px;font-weight:650}
+input,button {font:inherit}
+input:not([type=checkbox]) {width:100%;min-height:52px;border:1px solid #9fb9c1;border-radius:10px;padding:10px 12px;color:var(--ink);background:#fff}
+button,.link {display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:9px 14px;border:1px solid var(--teal);border-radius:10px;background:var(--teal);color:white;font-weight:750;cursor:pointer;text-decoration:none}
+button.secondary,.link.secondary {background:white;color:var(--teal)}
+:focus-visible {outline:3px solid #087b76;outline-offset:3px}
+details,.ticket {border:1px solid var(--line);border-radius:12px;padding:12px;background:#f2faf9}
+details p {margin:8px 0 0}
+summary {cursor:pointer;font-weight:750}
+.check {display:flex;align-items:flex-start;gap:8px}
+.check input {width:20px;height:20px;flex:none;margin:3px 0;accent-color:var(--teal)}
+.note {color:#435e70;font-size:14px}
+.error {color:#a52038}
+.error:empty {display:none}
+.ticket p {margin:3px 0 8px}
+.actions {display:flex;gap:8px;flex-wrap:wrap}
+.success {color:#086958}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+'use strict';
+const app=document.querySelector('#app');
+const key='nexa-recepcion-demo-v1';
+const samples={'111111111':'Demo Primera Visita','222222222':'Demo Pase Gratis'};
+const initial={people:{'222222222':{name:samples['222222222'],email:'premio@example.test',confirmedAt:'demo',formVersion:'demo-1',paid:5,free:0}},queue:[],entries:[]};
+const ticketPrice=6500;
+let rut='', message='', resetTimer;
+const esc=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const money=value=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'}).format(value);
+const page=(title,body)=>`<p class="brand">CANGRE BOULDER</p><h1>${title}</h1>${body}`;
+const read=()=>JSON.parse(localStorage.getItem(key))??structuredClone(initial);
+function update(change){
+ const data=read();
+ change(data);
+ localStorage.setItem(key,JSON.stringify(data));
+}
+function start(){
+ clearTimeout(resetTimer);
+ rut='';
+ app.innerHTML=page('Ingresa tu RUT',`<form id="lookup"><label for="rut">RUT de prueba</label>
+ <input id="rut" name="rut" placeholder="11.111.111-1" autocomplete="off" spellcheck="false" maxlength="14" required>
+ <button>Continuar</button><p class="error" id="error" role="alert"></p></form>`);
+}
+function registration(){
+ app.innerHTML=page('Completa tu ficha',`<form id="registration" autocomplete="off">
+ <label>Nombre de prueba <input name="name" maxlength="80" required></label>
+ <label>RUT <input name="rut" value="${rut[0]}${rut[1]}.${rut.slice(2,5)}.${rut.slice(5,8)}-${rut.at(-1)}" readonly></label>
+ <label>Correo de prueba <input name="email" type="email" placeholder="demo@example.test" maxlength="100" required></label>
+ <details><summary>Abrir ficha de términos de prueba</summary>
+ <p>Simulación de lectura de reglas y riesgos del boulder. El texto es de demostración y carece de efecto legal.</p></details>
+ <label class="check"><input name="accept" type="checkbox" required> Acepto la ficha de prueba.</label>
+ <button>Enviar ficha</button><button type="button" class="secondary" data-start>Volver</button>
+ <p class="error" id="error" role="alert"></p></form>`);
+}
+function ready(){
+ const code=rut;
+ update(data=>{if(!data.queue.includes(code))data.queue.push(code)});
+ rut='';
+ app.innerHTML=page('Adelante',`<p class="success" role="status"><strong>Usted ya tiene su ficha firmada.</strong></p>
+ <p>Acércate a recepción para confirmar tu pase.</p><button data-start>Volver al inicio</button>`);
+ clearTimeout(resetTimer);
+ resetTimer=setTimeout(start,7000);
+}
+function reception(){
+ clearTimeout(resetTimer);
+ rut='';
+ const data=read();
+ const paid=data.entries.filter(entry=>entry.kind==='paid').length;
+ app.innerHTML=page('Recepción de prueba',`
+ <p class="note">Solo datos ficticios. Este panel usa el mismo navegador que la tablet.</p>
+ <p><strong>${paid} pases pagados · ${data.entries.length-paid} canjes · ${money(paid*ticketPrice)}</strong></p>
+ <p class="success" role="status">${esc(message)}</p>
+ <div class="queue">${data.queue.map(code=>{
+  const person=data.people[code];
+  const eligible=person.paid-person.free*5>=5;
+  return `<section class="ticket"><h2>${esc(person.name)}</h2><p>${eligible?'Pase gratis disponible':(person.paid-person.free*5)+' de 5 pases pagados'}</p>
+  <div class="actions"><button data-paid="${code}">Confirmar pago · ${money(ticketPrice)}</button>
+  ${eligible?`<button class="secondary" data-free="${code}">Canjear pase gratis</button>`:''}</div></section>`;
+ }).join('')||'<p>No hay solicitudes pendientes.</p>'}</div>
+ <p><a class="link secondary" href="#">Abrir pantalla de ingreso</a></p>`);
+}
+function route(){
+ if(location.hash==='#recepcion')reception();
+ else start();
+}
+app.addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.target;
+ const values=new FormData(form);
+ const error=form.querySelector('#error');
+ try{
+  if(form.id==='lookup'){
+   rut=String(values.get('rut')).replace(/[.\s-]/g,'');
+   if(!Object.hasOwn(samples,rut)){error.textContent='Usa un RUT ficticio: 11.111.111-1 o 22.222.222-2.';return;}
+   if(read().people[rut]?.formVersion==='demo-1')ready();
+   else registration();
+  }
+  if(form.id==='registration'){
+   const name=String(values.get('name')).trim();
+   const email=String(values.get('email')).trim();
+   if(!name||!email.toLowerCase().endsWith('@example.test')||!values.has('accept')){
+    error.textContent='Usa un nombre ficticio, un correo @example.test y acepta la ficha.';return;
+   }
+   const code=rut;
+   update(data=>{data.people[code]??={name,email,confirmedAt:new Date().toISOString(),formVersion:'demo-1',paid:0,free:0}});
+   ready();
+  }
+ }catch{error.textContent='Activa el almacenamiento del navegador para usar esta demo.';}
+});
+app.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.hasAttribute('data-start')){start();return;}
+ const code=button.dataset.paid??button.dataset.free;
+ if(!code||location.hash!=='#recepcion')return;
+ const kind=button.dataset.free?'free':'paid';
+ message='';
+ update(data=>{
+  const person=data.people[code];
+  if(!data.queue.includes(code)||!person||(kind==='free'&&person.paid-person.free*5<5))return;
+  person[kind]++;
+  data.entries.push({code,kind,at:new Date().toISOString()});
+  data.queue=data.queue.filter(entry=>entry!==code);
+  message=kind==='free'?'Pase gratis canjeado.':'Pase pagado registrado.';
+ });
+ reception();
+});
+window.addEventListener('hashchange',route);
+window.addEventListener('storage',event=>{if(event.key===key&&location.hash==='#recepcion')reception()});
+route();
+</script>
+</body>
+</html>
