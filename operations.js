@@ -47,6 +47,7 @@ let cart = [];
 let saleQuery = '';
 let saleCustomer = '';
 let saleMethod = '';
+let saleDocumentType = 'Boleta';
 const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const sku = (key) => {
  if (key.startsWith('plan:')) return plans.find(p => p.code === key.slice(5));
@@ -74,8 +75,7 @@ function salesPage() {
   <details class="card operation-section"><summary>Cierre de caja</summary>
   ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${paymentMethods.map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="0" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
   <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${paymentMethods.map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></details>
-  <section class="card operation-section"><h2>Ventas registradas</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Medio</th><th>Total</th></tr></thead><tbody>
-  ${[...data.sales].reverse().map(s => `<tr>${td(s.date)}${td(s.lines.map(l => l.qty + ' × ' + l.name).join(', '))}${td(s.method)}${td(clp(s.total))}</tr>`).join('') || '<tr><td colspan="4">Aún no hay ventas registradas.</td></tr>'}</tbody></table></div></section>`;
+  ${salesHistory()}`;
 }
 
 function saleCatalog() {
@@ -125,6 +125,7 @@ function saleWorkspace() {
     <select name="customer" ${needsCustomer ? 'required' : ''}><option value="">${needsCustomer ? 'Seleccionar cliente' : 'Venta sin cliente'}</option>
     ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
    </label>
+   <label>Tipo de documento <select name="documentType">${saleDocumentTypes.map(type => `<option ${type===saleDocumentType?'selected':''}>${type}</option>`).join('')}</select></label>
    <fieldset class="pos-payment"><legend>Medio de pago</legend><div>
     ${paymentMethods.map(method => `<label><input type="radio" name="method" value="${method}" required ${saleMethod === method ? 'checked' : ''}><span>${method}</span></label>`).join('')}
    </div></fieldset>
@@ -166,11 +167,12 @@ function registerSale(form) {
    name: item.name, expires: dateOffset(date, item.days - 1), visits: item.visits
   });
  }
- data.sales.push({id, date, total, method: form.method, customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
+ data.sales.push({id, date, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
  saleCustomer = '';
  saleMethod = '';
+ saleDocumentType = 'Boleta';
  saleQuery = '';
  return 'Venta registrada por ' + clp(total) + '. ' + save();
 }
@@ -287,6 +289,7 @@ app.addEventListener('input', event => {
 app.addEventListener('change', event => {
  if (event.target.form?.id !== 'checkout') return;
  if (event.target.name === 'customer') saleCustomer = event.target.value;
+ if (event.target.name === 'documentType') saleDocumentType = event.target.value;
  if (event.target.name === 'method') saleMethod = event.target.value;
 });
 app.addEventListener('submit', operationSubmit);

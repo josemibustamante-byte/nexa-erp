@@ -323,3 +323,15 @@ body[data-page="asistente"] { --bg: #f8fafc; }
   .assistant-conversation .chat { max-height: min(490px, 53vh); }
   .sample-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.sales-history-filters { display: flex; gap: 9px; flex-wrap: wrap; align-items: end; margin-top: 14px; }
+.sales-history-filters label { display: grid; gap: 4px; flex: 1 1 145px; font-size: 14px; font-weight: 650; }
+.sales-history-filters input, .sales-history-filters select { width: 100%; }
+.sale-document-actions { flex-wrap: nowrap; margin-top: 4px; }
+.sale-document-actions .btn { min-height: 34px; padding: 4px 8px; }
+.sale-document-type { max-width: 240px; overflow-wrap: anywhere; white-space: normal; }
+.sale-document-dialog:has(img, iframe) { width: min(720px, 95vw); }
+.sale-document-file-name { overflow-wrap: anywhere; margin: 8px 0; }
+.sale-document-dialog img, .sale-document-dialog iframe { display: block; max-width: 100%; margin-bottom: 10px; }
+.sale-document-dialog img { max-height: 60vh; object-fit: contain; }
+.sale-document-dialog iframe { width: 100%; height: 60vh; border: 1px solid var(--border); }
