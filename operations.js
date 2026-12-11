@@ -80,7 +80,7 @@ function salesPage() {
   ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
   : saleWorkspace();
  return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.') +
-  `<div class="cards">${metric('Ventas registradas hoy', clp(total), 'ventas')}${Object.keys(expected).map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
+  `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${checkout}
   <details class="card operation-section"><summary>Cierre de caja</summary>
   ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${Object.keys(expected).map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="-999999999" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
@@ -131,8 +131,8 @@ function saleWorkspace() {
   <label class="pos-search">Buscar artículos
    <input id="sale-search" type="search" placeholder="Busca un producto, pase o código" value="${esc(saleQuery)}">
   </label>
-  ${quickEntryButtons()}
   <div id="sale-catalog">${saleCatalog()}</div>
+  ${quickEntryButtons()}
  </section>
  <section class="card pos-checkout" tabindex="-1">
   <div class="between pos-checkout-heading"><h2>Carrito de venta</h2>${badge(quantity + (quantity === 1 ? ' artículo' : ' artículos'))}</div>
