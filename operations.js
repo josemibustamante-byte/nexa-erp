@@ -100,8 +100,9 @@ function saleCatalog() {
  return `<section><h3>Resultados de búsqueda</h3><div class="pos-search-list">${matches.map(item=>{
   const quantity=cart.find(line=>line.key===item.key)?.qty??0;
   const available=Math.min(999,item.stock??999)-quantity;
+  const stockLabel=item.stock===0?'<span class="pos-stock-empty">Sin stock</span>':item.stock+' en stock';
   return `<div class="pos-search-result">
-   <div class="pos-result-info"><strong>${esc(item.name)}</strong><small>${esc(item.category)}${item.stock===undefined?'':' · '+item.stock+' en stock'}</small></div>
+   <div class="pos-result-info"><strong>${esc(item.name)}</strong><small>${esc(item.category)}${item.stock===undefined?'':' · '+stockLabel}</small></div>
    <b>${clp(item.price)}</b>
    <button type="button" class="btn pos-add" data-add-item="${esc(item.key)}" aria-label="Añadir ${esc(item.name)}" ${available>0?'':'disabled'}>${available>0?'+ Añadir':item.stock===0?'Agotado':'Límite alcanzado'}</button>
   </div>`;
