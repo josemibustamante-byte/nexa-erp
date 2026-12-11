@@ -58,7 +58,14 @@ function salesHistory(){
   <dialog id="sale-document-dialog" class="sale-document-dialog" aria-label="Respaldo del documento"></dialog></section>`;
 }
 
-function receiptImage(sale,type){
+function receiptNumber(sale){
+ const type=sale.documentType;
+ const salesThroughReceipt=data.sales.slice(0,data.sales.indexOf(sale)+1);
+ const number=salesThroughReceipt.filter(entry=>entry.documentType===type).length;
+ return String(number).padStart(2,'0');
+}
+
+function receiptImage(sale,type,number){
  const canvas=document.createElement('canvas');
  canvas.width=720;
  const context=canvas.getContext('2d');
@@ -87,7 +94,8 @@ function receiptImage(sale,type){
  context.font='19px sans-serif';
  context.fillText(sale.date+(sale.createdAt?' · '+saleTime.format(new Date(sale.createdAt)):''),40,145);
  context.fillText('Medio de pago: '+sale.method,40,173);
- context.fillText('Referencia: '+sale.id,40,201,640);
+ const label=saleDocumentTypes.includes(type)?'Número de '+type.toLocaleLowerCase('es-CL'):'Número de respaldo';
+ context.fillText(label+': '+number,40,201,640);
  context.font='21px sans-serif';
  details.forEach((line,index)=>context.fillText(line,40,246+index*32,640));
  context.font='bold 27px sans-serif';
@@ -103,8 +111,9 @@ function showSaleDocument(action,id){
  const dialog=app.querySelector('#sale-document-dialog');
  const record=saleDocumentFiles.get(id);
  const type=record?.type??sale.documentType??'Sin clasificar';
- const url=record?URL.createObjectURL(record.blob):receiptImage(sale,type);
- const filename=record?.blob.name??'respaldo-'+id+'.png';
+ const number=receiptNumber(sale);
+ const url=record?URL.createObjectURL(record.blob):receiptImage(sale,type,number);
+ const filename=record?.blob.name??'respaldo-'+type.toLocaleLowerCase('es-CL').replaceAll(' ','-')+'-'+number+'.png';
  if(action==='download'){
   const link=document.createElement('a');
   link.href=url;
