@@ -176,8 +176,9 @@ function registerCredit(form){
  const sale=creditableSales().find(entry=>entry.id===form.creditSource);
  if(!sale)return 'Selecciona una venta que todavía no tenga nota de crédito.';
  const id=globalThis.crypto.randomUUID();
- const date=today();
- data.sales.push({id,date,total:-sale.total,method:form.method,customer:sale.customer,
+ const createdAt=new Date().toISOString();
+ const date=today(new Date(createdAt));
+ data.sales.push({id,date,createdAt,total:-sale.total,method:form.method,customer:sale.customer,
   documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines});
  data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
  creditSource='';
@@ -193,7 +194,8 @@ function registerSale(form) {
  const customer = data.customers.find(c => c.id === form.customer);
  const lines = cart.map(line => ({...line, item: sku(line.key)}));
  if (lines.some(l => !l.item || (l.item.product && l.qty > l.item.product.stock))) return 'Hay productos sin stock suficiente.';
- const date = today();
+ const createdAt = new Date().toISOString();
+ const date = today(new Date(createdAt));
  const total = saleTotal();
  const id = globalThis.crypto.randomUUID();
  for (const {item, qty} of lines) {
@@ -202,7 +204,7 @@ function registerSale(form) {
    name: item.name, expires: dateOffset(date, item.days - 1), visits: item.visits
   });
  }
- data.sales.push({id, date, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
+ data.sales.push({id, date, createdAt, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
  saleCustomer = '';

@@ -20,7 +20,7 @@ const paths={
 const icon=(name)=>`<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg></span>`;
 const money=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
 const clp=(n)=>money.format(n);
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
+const today=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(date);
 const initial={
  products:[
  ['Energética 500 ml','7801234560012','Bebidas',8,20,950],
@@ -342,5 +342,5 @@ app.addEventListener('submit',e=>{
 });
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
 </script>
-<script src="sales-documents.js?v=2"></script>
-<script src="operations.js?v=carrito-11"></script></body></html>
+<script src="sales-documents.js?v=3"></script>
+<script src="operations.js?v=hora-12"></script></body></html>

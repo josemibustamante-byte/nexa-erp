@@ -2,6 +2,7 @@
 
 const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
+const saleTime=new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
 const historyFilters={from:'',to:'',type:'',query:''};
 const acceptedDocumentTypes=['application/pdf','image/jpeg','image/png','image/webp'];
 const documentDb=new Promise((resolve,reject)=>{
@@ -27,17 +28,17 @@ documentDb.then(db=>{
 function salesHistoryRows(){
  const {from,to,type,query}=historyFilters;
  if(from&&to&&from>to)return '<tr><td colspan="5">La fecha inicial debe ser anterior o igual a la final.</td></tr>';
- const matches=data.sales.filter(sale=>{
+ const matches=[...data.sales].reverse().filter(sale=>{
   const documentType=saleDocumentFiles.get(sale.id)?.type??sale.documentType;
   return (!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&
    (!query||sale.lines.some(line=>normalizeSaleText(line.name).includes(normalizeSaleText(query))));
- }).sort((a,b)=>b.date.localeCompare(a.date));
+ }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
  return matches.map(sale=>{
   const file=saleDocumentFiles.get(sale.id);
   const id=esc(sale.id);
   const detail=sale.lines.map(line=>line.qty+' × '+line.name).join(', ');
   const type=file?.type??sale.documentType??'Sin clasificar';
-  return `<tr>${td(sale.date)}${td(detail)}${td(sale.method)}${td(clp(sale.total))}<td>
+  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td>${td(detail)}${td(sale.method)}${td(clp(sale.total))}<td>
    <div class="sale-document-type">${esc(type)}${file?' · '+esc(file.blob.name):''}</div>
    <div class="row sale-document-actions">${file?`<button class="btn" data-document-view="${id}">Ver</button><button class="btn" data-document-download="${id}">Descargar</button>`:''}
    <button class="btn" data-document-attach="${id}">${file?'Reemplazar':'Adjuntar'}</button></div></td></tr>`;
@@ -54,7 +55,7 @@ function salesHistory(){
    <button type="button" class="btn" data-history-today>Hoy</button>
    <button type="reset" class="btn">Limpiar</button>
   </form>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas registradas"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Medio de pago</th><th>Total</th><th>Respaldo del documento</th></tr></thead>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas registradas"><table><thead><tr><th>Fecha y hora</th><th>Detalle</th><th>Medio de pago</th><th>Total</th><th>Respaldo del documento</th></tr></thead>
   <tbody id="sales-history-results">${salesHistoryRows()}</tbody></table></div>
   <dialog id="sale-document-dialog" class="sale-document-dialog" aria-label="Respaldo del documento"></dialog></section>`;
 }
