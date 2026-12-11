@@ -141,7 +141,7 @@ summary { cursor: pointer; font-weight: 750; }
 .pos-remove { font-size: 13px; }
 .pos-payment { margin: 0; border: 0; padding: 0; min-width: 0; }
 .pos-payment legend { margin-bottom: 7px; }
-.pos-payment > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.pos-payment > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .pos-payment label { position: relative; cursor: pointer; }
 .pos-payment input { position: absolute; opacity: 0; }
 .pos-payment span { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 13px; }
@@ -335,3 +335,7 @@ body[data-page="asistente"] { --bg: #f8fafc; }
 .sale-document-dialog img, .sale-document-dialog iframe { display: block; max-width: 100%; margin-bottom: 10px; }
 .sale-document-dialog img { max-height: 60vh; object-fit: contain; }
 .sale-document-dialog iframe { width: 100%; height: 60vh; border: 1px solid var(--border); }
+
+.pos-totals { display: grid; gap: 7px; }
+.pos-totals > div:not(.pos-total) { color: var(--muted); }
+@media (max-width: 570px) { .pos-payment > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

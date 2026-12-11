@@ -1,6 +1,6 @@
 'use strict';
 
-const paymentMethods = ['Efectivo', 'Tarjeta', 'Transferencia'];
+const paymentMethods = ['Efectivo', 'Débito', 'Crédito', 'Transferencia'];
 const plans = [
  {code: 'entrada', name: 'Entrada diaria', price: 6500, type: 'Pase', days: 1, visits: 1},
  {code: 'mensual', name: 'Membresía mensual', price: 42000, type: 'Membresía', days: 30, visits: null},
@@ -48,6 +48,7 @@ let saleQuery = '';
 let saleCustomer = '';
 let saleMethod = '';
 let saleDocumentType = 'Boleta';
+let creditSource = '';
 const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const sku = (key) => {
  if (key.startsWith('plan:')) return plans.find(p => p.code === key.slice(5));
@@ -55,7 +56,9 @@ const sku = (key) => {
  return product && {name: product.name, price: Math.max(100, Math.ceil(product.cost * 1.6 / 100) * 100), product};
 };
 const closedToday = () => data.closures.some(c => c.date === today());
-const expectedPayments = (date) => Object.fromEntries(paymentMethods.map(method => [
+const settlementMethods = date => data.sales.some(sale => sale.date===date && sale.method==='Tarjeta')
+ ? [...paymentMethods,'Tarjeta'] : paymentMethods;
+const expectedPayments = (date) => Object.fromEntries(settlementMethods(date).map(method => [
  method, data.sales.filter(s => s.date === date && s.method === method).reduce((sum, s) => sum + s.total, 0)
 ]));
 const saleTotal = () => cart.reduce((sum, line) => sum + sku(line.key).price * line.qty, 0);
@@ -70,11 +73,11 @@ function salesPage() {
   ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
   : saleWorkspace();
  return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.') +
-  `<div class="cards">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
+  `<div class="cards">${metric('Ventas registradas hoy', clp(total), 'ventas')}${Object.keys(expected).map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${checkout}
   <details class="card operation-section"><summary>Cierre de caja</summary>
-  ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${paymentMethods.map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="0" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
-  <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${paymentMethods.map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></details>
+  ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${Object.keys(expected).map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="-999999999" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
+  <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${Object.keys(c.expected).map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></details>
   ${salesHistory()}`;
 }
 
@@ -99,7 +102,12 @@ function saleCatalog() {
 
 function saleWorkspace() {
  const quantity = cart.reduce((sum, line) => sum + line.qty, 0);
- const needsCustomer = cart.some(line => line.key.startsWith('plan:'));
+ const isCredit=saleDocumentType==='Nota de crédito';
+ const sources=creditableSales();
+ const creditSale=sources.find(sale=>sale.id===creditSource);
+ const gross=isCredit?(creditSale?.total??0):saleTotal();
+ const net=Math.round(gross/1.19);
+ const paymentChoices=paymentMethods;
  return `<div class="pos-layout"><section class="card pos-catalog">
   <div class="between"><h2>Nueva venta</h2><button type="button" class="btn pos-cart-link" data-show-cart>Ver carrito (${quantity})</button></div>
   <label class="pos-search">Buscar artículos
@@ -121,16 +129,23 @@ function saleWorkspace() {
     </div></div></li>`;
   }).join('')}</ul>` : `<div class="pos-empty">${icon('ventas')}<strong>Tu carrito está vacío</strong><span>Elige un artículo para empezar.</span></div>`}
   <form id="checkout" class="operation-form">
-   <label>Cliente${needsCustomer ? ' (obligatorio para pases y membresías)' : ' (opcional)'}
-    <select name="customer" ${needsCustomer ? 'required' : ''}><option value="">${needsCustomer ? 'Seleccionar cliente' : 'Venta sin cliente'}</option>
+   ${isCredit?'':`<label>Cliente (opcional)
+    <select name="customer"><option value="">Venta sin cliente</option>
     ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-   </label>
+   </label>`}
    <label>Tipo de documento <select name="documentType">${saleDocumentTypes.map(type => `<option ${type===saleDocumentType?'selected':''}>${type}</option>`).join('')}</select></label>
-   <fieldset class="pos-payment"><legend>Medio de pago</legend><div>
-    ${paymentMethods.map(method => `<label><input type="radio" name="method" value="${method}" required ${saleMethod === method ? 'checked' : ''}><span>${method}</span></label>`).join('')}
+   ${isCredit?`<label>Venta original <select name="creditSource" required><option value="">Seleccionar venta</option>
+    ${sources.map(sale=>`<option value="${esc(sale.id)}" ${creditSource===sale.id?'selected':''}>${esc(sale.date)} · ${esc(sale.lines.map(line=>line.name).join(', '))} · ${clp(sale.total)}</option>`).join('')}</select></label>
+    <small>Registra el ajuste completo. Devuelve stock o ajusta pases por separado si corresponde.</small>`:''}
+   <fieldset class="pos-payment"><legend>${isCredit?'Medio de devolución':'Medio de pago'}</legend><div>
+    ${paymentChoices.map(method => `<label><input type="radio" name="method" value="${method}" required ${saleMethod === method ? 'checked' : ''}><span>${method}</span></label>`).join('')}
    </div></fieldset>
-   <div class="between pos-total"><span>Total a cobrar</span><strong>${clp(saleTotal())}</strong></div>
-   <button class="btn primary pos-confirm" ${cart.length ? '' : 'disabled'}>Confirmar venta</button>
+   <div class="pos-totals">
+    <div class="between"><span>Total neto</span><strong>${clp(net)}</strong></div>
+    <div class="between"><span>IVA (19%)</span><strong>${clp(gross-net)}</strong></div>
+    <div class="between pos-total"><span>${isCredit?'Total a devolver':'Total a cobrar'}</span><strong>${clp(gross)}</strong></div>
+   </div>
+   <button class="btn primary pos-confirm" ${(isCredit?creditSale:cart.length)?'':'disabled'}>${isCredit?'Registrar nota de crédito':'Confirmar venta'}</button>
   </form>
  </section></div>`;
 }
@@ -151,11 +166,31 @@ function customersPage() {
   }) : [`<tr>${td(c.name)}<td colspan="5">Sin pase o membresía</td></tr>`]).join('')}</tbody></table></div></section>`;
 }
 
+function creditableSales(){
+ const credited=new Set(data.sales.map(sale=>sale.creditOf));
+ return data.sales.filter(sale=>sale.total>0&&!credited.has(sale.id)).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function registerCredit(form){
+ if(!paymentMethods.includes(form.method))return 'Selecciona el medio de devolución.';
+ const sale=creditableSales().find(entry=>entry.id===form.creditSource);
+ if(!sale)return 'Selecciona una venta que todavía no tenga nota de crédito.';
+ const id=globalThis.crypto.randomUUID();
+ const date=today();
+ data.sales.push({id,date,total:-sale.total,method:form.method,customer:sale.customer,
+  documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines});
+ data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
+ creditSource='';
+ saleDocumentType='Boleta';
+ saleMethod='';
+ return 'Nota de crédito registrada por '+clp(sale.total)+'. '+save();
+}
+
 function registerSale(form) {
  if (closedToday()) return 'La caja de hoy está cerrada.';
+ if(form.documentType==='Nota de crédito')return registerCredit(form);
  if (!cart.length || !paymentMethods.includes(form.method)) return 'Completa la venta.';
  const customer = data.customers.find(c => c.id === form.customer);
- if (cart.some(line => line.key.startsWith('plan:')) && !customer) return 'Selecciona un cliente para asociar el pase o la membresía.';
  const lines = cart.map(line => ({...line, item: sku(line.key)}));
  if (lines.some(l => !l.item || (l.item.product && l.qty > l.item.product.stock))) return 'Hay productos sin stock suficiente.';
  const date = today();
@@ -163,7 +198,7 @@ function registerSale(form) {
  const id = globalThis.crypto.randomUUID();
  for (const {item, qty} of lines) {
   if (item.product) item.product.stock -= qty;
-  else for (let i = 0; i < qty; i++) customer.passes.push({
+  else if(customer) for (let i = 0; i < qty; i++) customer.passes.push({
    name: item.name, expires: dateOffset(date, item.days - 1), visits: item.visits
   });
  }
@@ -189,8 +224,8 @@ function operationSubmit(event) {
   else {
    const date = today();
    const expected = expectedPayments(date);
-   const counted = Object.fromEntries(paymentMethods.map((method, i) => [method, Number(f['count' + i])]));
-   const difference = paymentMethods.reduce((sum, m) => sum + counted[m] - expected[m], 0);
+   const counted = Object.fromEntries(Object.keys(expected).map((method, i) => [method, Number(f['count' + i])]));
+   const difference = Object.keys(expected).reduce((sum, m) => sum + counted[m] - expected[m], 0);
    data.closures.push({date, expected, counted, difference});
    message = 'Cierre registrado. Diferencia: ' + clp(difference) + '. ' + save();
   }
@@ -289,7 +324,13 @@ app.addEventListener('input', event => {
 app.addEventListener('change', event => {
  if (event.target.form?.id !== 'checkout') return;
  if (event.target.name === 'customer') saleCustomer = event.target.value;
- if (event.target.name === 'documentType') saleDocumentType = event.target.value;
+ if(event.target.name==='documentType'||event.target.name==='creditSource'){
+  const name=event.target.name;
+  if(name==='documentType')saleDocumentType=event.target.value;
+  else creditSource=event.target.value;
+  render();
+  app.querySelector('#checkout [name="'+name+'"]').focus();
+ }
  if (event.target.name === 'method') saleMethod = event.target.value;
 });
 app.addEventListener('submit', operationSubmit);

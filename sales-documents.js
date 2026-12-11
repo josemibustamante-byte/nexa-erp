@@ -1,6 +1,6 @@
 'use strict';
 
-const saleDocumentTypes=['Boleta','Factura'];
+const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
 const historyFilters={from:'',to:'',type:'',query:''};
 const acceptedDocumentTypes=['application/pdf','image/jpeg','image/png','image/webp'];
