@@ -358,3 +358,17 @@ body[data-page="asistente"] { --bg: #f8fafc; }
 }
 
 .pos-scan-help { display: block; margin: -10px 0 12px; }
+
+.stock-movement-history { margin-top: 16px; }
+.stock-movement-history summary { cursor: pointer; font-weight: 700; }
+.stock-movement-history .table-wrap { margin-top: 12px; }
+.stock-movement-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+form[data-kind="stock"] textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
