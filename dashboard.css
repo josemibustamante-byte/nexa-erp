@@ -25,6 +25,7 @@ nav a[aria-current="page"], .primary { background: linear-gradient(105deg, #0a8c
 .card { border-radius: 17px; box-shadow: 0 4px 15px #11203808; }
 .card h2 .icon { vertical-align: middle; color: var(--teal); }
 .metric { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 12px; min-height: 108px; }
+.sales-metrics > .metric:nth-child(-n+4) { border: 2px solid #df791f; }
 .metric .icon { grid-row: 1 / span 3; width: 37px; height: 37px; }
 .metric > span:not(.icon) { font-size: 14px; font-weight: 700; }
 .metric strong { font-size: clamp(18px, 2vw, 29px); overflow-wrap: anywhere; }
