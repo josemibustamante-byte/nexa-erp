@@ -108,16 +108,6 @@ function saleCatalog() {
  }).join('')}</div></section>`;
 }
 
-function quickEntryButtons(){
- return `<section class="pos-quick"><h3>Acceso rápido · Entradas</h3>
- <div class="pos-quick-grid">${quickEntries.map(entry=>{
-  const key='plan:'+entry.code;
-  const atLimit=cart.some(line=>line.key===key&&line.qty>=999);
-  return `<button type="button" class="btn" data-add-item="${key}" ${atLimit?'disabled':''}>
-   <strong>${entry.label}</strong><span>${clp(entry.price)}</span></button>`;
- }).join('')}</div></section>`;
-}
-
 function saleWorkspace() {
  const quantity = cart.reduce((sum, line) => sum + line.qty, 0);
  const isCredit=saleDocumentType==='Nota de crédito';
@@ -131,8 +121,8 @@ function saleWorkspace() {
   <label class="pos-search">Buscar artículos
    <input id="sale-search" type="search" placeholder="Busca un producto, pase o código" value="${esc(saleQuery)}">
   </label>
+  <small class="pos-scan-help">Escanea un código aquí. Si el lector no envía Enter, presiónalo tú.</small>
   <div id="sale-catalog">${saleCatalog()}</div>
-  ${quickEntryButtons()}
  </section>
  <section class="card pos-checkout" tabindex="-1">
   <div class="between pos-checkout-heading"><h2>Carrito de venta</h2>${badge(quantity + (quantity === 1 ? ' artículo' : ' artículos'))}</div>
@@ -148,10 +138,6 @@ function saleWorkspace() {
     </div></div></li>`;
   }).join('')}</ul>` : `<div class="pos-empty">${icon('ventas')}<strong>Tu carrito está vacío</strong><span>Elige un artículo para empezar.</span></div>`}
   <form id="checkout" class="operation-form">
-   ${isCredit?'':`<label>Cliente (opcional)
-    <select name="customer"><option value="">Venta sin cliente</option>
-    ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-   </label>`}
    <label>Tipo de documento <select name="documentType">${saleDocumentTypes.map(type => `<option ${type===saleDocumentType?'selected':''}>${type}</option>`).join('')}</select></label>
    ${isCredit?`<label>Venta original <select name="creditSource" required><option value="">Seleccionar venta</option>
     ${sources.map(sale=>`<option value="${esc(sale.id)}" ${creditSource===sale.id?'selected':''}>${esc(sale.date)} · ${esc(sale.lines.map(line=>line.name).join(', '))} · ${clp(sale.total)}</option>`).join('')}</select></label>
@@ -159,6 +145,10 @@ function saleWorkspace() {
    <fieldset class="pos-payment"><legend>${isCredit?'Medio de devolución':'Medio de pago'}</legend><div>
     ${paymentChoices.map(method => `<label><input type="radio" name="method" value="${method}" required ${saleMethod === method ? 'checked' : ''}><span>${method}</span></label>`).join('')}
    </div></fieldset>
+   ${isCredit?'':`<label>Cliente (opcional)
+    <select name="customer"><option value="">Venta sin cliente</option>
+    ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+   </label>`}
    <div class="pos-totals">
     <div class="between"><span>Total neto</span><strong>${clp(net)}</strong></div>
     <div class="between"><span>IVA (19%)</span><strong>${clp(gross-net)}</strong></div>
@@ -262,18 +252,23 @@ function operationSubmit(event) {
  render();
 }
 
+function addSaleItem(key){
+ if(closedToday()||saleDocumentType==='Nota de crédito')return false;
+ const item=sku(key);
+ const line=cart.find(entry=>entry.key===key);
+ const current=line?.qty??0;
+ if(!item||current>=Math.min(999,item.product?.stock??999))return false;
+ if(line)line.qty++;
+ else cart.push({key,qty:1});
+ message=item.name+' agregado al carrito.';
+ return true;
+}
+
 function operationClick(event) {
  const d = event.target.closest('button')?.dataset;
  if (!d) return;
  if (d.showCart !== undefined) app.querySelector('.pos-checkout').focus();
- if (d.addItem && !closedToday()) {
-  const item = sku(d.addItem);
-  const line = cart.find(entry => entry.key === d.addItem);
-  const current = line?.qty ?? 0;
-  if (!item || current >= Math.min(999, item.product?.stock ?? 999)) return;
-  if (line) line.qty++;
-  else cart.push({key: d.addItem, qty: 1});
-  message = item.name + ' agregado al carrito.';
+ if(d.addItem&&addSaleItem(d.addItem)){
   render();
   const buttons = [...app.querySelectorAll('[data-add-item]')];
   buttons.find(button => button.dataset.addItem === d.addItem && !button.disabled)?.focus();
@@ -337,6 +332,28 @@ function cashExplanation(question) {
  return `Flujo de los últimos 7 días: ${clp(sum(current))}. Período anterior: ${clp(sum(previous))}. Variación: ${clp(difference)}.\nMovimientos registrados:\n${relevant.map(m => `• ${m.date} · ${m.name} · ${clp(m.amount)}`).join('\n')}`;
 }
 
+app.addEventListener('keydown',event=>{
+ if(event.target.id!=='sale-search'||event.key!=='Enter'||event.repeat)return;
+ event.preventDefault();
+ const code=event.target.value.trim();
+ if(!code)return;
+ const product=data.products.find(item=>item.code===code);
+ if(!product){
+  message='No encontramos un producto con ese código. Regístralo en Inventario o agrégalo desde los resultados.';
+  app.querySelector('#notice').textContent=message;
+  event.target.select();
+  return;
+ }
+ if(!addSaleItem('sku:'+product.code)){
+  message=saleDocumentType==='Nota de crédito'?'Cambia a boleta o factura para agregar productos.':'No queda stock disponible para agregar otra unidad.';
+  app.querySelector('#notice').textContent=message;
+  event.target.select();
+  return;
+ }
+ saleQuery='';
+ render();
+ app.querySelector('#sale-search').focus();
+});
 app.addEventListener('input', event => {
  if (event.target.id !== 'sale-search') return;
  saleQuery = event.target.value;
