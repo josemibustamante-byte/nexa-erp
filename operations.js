@@ -1,7 +1,14 @@
 'use strict';
 
 const paymentMethods = ['Efectivo', 'Débito', 'Crédito', 'Transferencia'];
+const quickEntries = [
+ {code:'alto-normal',label:'Alto normal',name:'Entrada horario alto normal',price:7500},
+ {code:'alto-sub25',label:'Alto Sub-25',name:'Entrada horario alto Sub-25',price:6500},
+ {code:'bajo-normal',label:'Bajo normal',name:'Entrada horario bajo normal',price:5500},
+ {code:'bajo-sub25',label:'Bajo Sub-25',name:'Entrada horario bajo Sub-25',price:4500}
+];
 const plans = [
+ ...quickEntries.map(entry=>({...entry,type:'Pase',days:1,visits:1})),
  {code: 'entrada', name: 'Entrada diaria', price: 6500, type: 'Pase', days: 1, visits: 1},
  {code: 'mensual', name: 'Membresía mensual', price: 42000, type: 'Membresía', days: 30, visits: null},
  {code: 'cinco', name: 'Pase de cinco visitas', price: 27000, type: 'Pase', days: 60, visits: 5}
@@ -82,22 +89,33 @@ function salesPage() {
 }
 
 function saleCatalog() {
- const query = normalizeSaleText(saleQuery);
- const groups = [
-  ['Entradas y membresías', plans.map(plan => ['plan:' + plan.code, plan.name, plan.code, plan.type, plan.price, 999])],
-  ['Productos', data.products.map(p => ['sku:' + p.code, p.name, p.code, p.category, sku('sku:' + p.code).price, p.stock])]
+ const query=normalizeSaleText(saleQuery);
+ if(!query)return '';
+ const items=[
+  ...data.products.map(p=>({key:'sku:'+p.code,code:p.code,name:p.name,category:p.category,price:sku('sku:'+p.code).price,stock:p.stock})),
+  ...plans.map(p=>({key:'plan:'+p.code,code:p.code,name:p.name,category:p.type,price:p.price}))
  ];
- return groups.map(([title, items]) => {
-  const matches = items.filter(([,name,code,category]) => normalizeSaleText([name,code,category].join(' ')).includes(query));
-  if (!matches.length) return '';
-  return `<section><h3>${title}</h3><div class="pos-products">${matches.map(([key,name,,category,price,stock]) => {
-   const available = Math.min(999, stock) - (cart.find(line => line.key === key)?.qty ?? 0);
-   return `<button type="button" class="pos-product" data-add-item="${esc(key)}" ${available > 0 ? '' : 'disabled'}>
-    <span class="pos-product-kind">${esc(category)}</span><strong>${esc(name)}</strong>
-    <span class="between"><b>${clp(price)}</b><span class="pos-add">${available > 0 ? '+ Agregar' : 'Sin unidades'}</span></span>
-   </button>`;
-  }).join('')}</div></section>`;
- }).join('') || '<p class="pos-empty">No encontramos artículos con esa búsqueda.</p>';
+ const matches=items.filter(item=>normalizeSaleText([item.name,item.code,item.category].join(' ')).includes(query));
+ if(!matches.length)return '<p class="pos-empty">No encontramos artículos con esa búsqueda.</p>';
+ return `<section><h3>Resultados de búsqueda</h3><div class="pos-search-list">${matches.map(item=>{
+  const quantity=cart.find(line=>line.key===item.key)?.qty??0;
+  const available=Math.min(999,item.stock??999)-quantity;
+  return `<div class="pos-search-result">
+   <div class="pos-result-info"><strong>${esc(item.name)}</strong><small>${esc(item.category)}${item.stock===undefined?'':' · '+item.stock+' en stock'}</small></div>
+   <b>${clp(item.price)}</b>
+   <button type="button" class="btn pos-add" data-add-item="${esc(item.key)}" aria-label="Añadir ${esc(item.name)}" ${available>0?'':'disabled'}>${available>0?'+ Añadir':item.stock===0?'Agotado':'Límite alcanzado'}</button>
+  </div>`;
+ }).join('')}</div></section>`;
+}
+
+function quickEntryButtons(){
+ return `<section class="pos-quick"><h3>Acceso rápido · Entradas</h3>
+ <div class="pos-quick-grid">${quickEntries.map(entry=>{
+  const key='plan:'+entry.code;
+  const atLimit=cart.some(line=>line.key===key&&line.qty>=999);
+  return `<button type="button" class="btn" data-add-item="${key}" ${atLimit?'disabled':''}>
+   <strong>${entry.label}</strong><span>${clp(entry.price)}</span></button>`;
+ }).join('')}</div></section>`;
 }
 
 function saleWorkspace() {
@@ -111,12 +129,13 @@ function saleWorkspace() {
  return `<div class="pos-layout"><section class="card pos-catalog">
   <div class="between"><h2>Nueva venta</h2><button type="button" class="btn pos-cart-link" data-show-cart>Ver carrito (${quantity})</button></div>
   <label class="pos-search">Buscar artículos
-   <input id="sale-search" type="search" placeholder="Nombre, categoría o código" value="${esc(saleQuery)}">
+   <input id="sale-search" type="search" placeholder="Busca un producto, pase o código" value="${esc(saleQuery)}">
   </label>
+  ${quickEntryButtons()}
   <div id="sale-catalog">${saleCatalog()}</div>
  </section>
  <section class="card pos-checkout" tabindex="-1">
-  <div class="between"><h2>Carrito</h2>${badge(quantity + (quantity === 1 ? ' artículo' : ' artículos'))}</div>
+  <div class="between pos-checkout-heading"><h2>Carrito de venta</h2>${badge(quantity + (quantity === 1 ? ' artículo' : ' artículos'))}</div>
   ${cart.length ? `<ul class="list pos-lines">${cart.map(({key, qty}, index) => {
    const item = sku(key);
    const name = esc(item.name);
