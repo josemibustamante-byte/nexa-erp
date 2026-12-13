@@ -165,14 +165,6 @@ function inventoryResults(){
  <div class="row"><button class="btn" data-inventory-page="${inventoryPage-1}" ${inventoryPage===1?'disabled':''}>Anterior</button><span>${inventoryPage} / ${pages}</span><button class="btn" data-inventory-page="${inventoryPage+1}" ${inventoryPage===pages?'disabled':''}>Siguiente</button></div></div>`;
 }
 const stockAdjustmentLabels={in:'Entrada',out:'Salida',waste:'Merma'};
-function stockMovementHistory(){
- const movements=data.stockMovements??[];
- return `<details class="card stock-movement-history"><summary>Historial de movimientos de stock</summary>
-  ${movements.length?`<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Unidades</th><th>Observación</th></tr></thead>
-  <tbody>${movements.map(move=>`<tr>${td(move.date)}${td(move.product)}${td(stockAdjustmentLabels[move.type]??'Salida')}${td(move.quantity)}
-   <td class="stock-movement-note">${esc(move.note||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p>Aún no hay movimientos manuales registrados.</p>'}
- </details>`;
-}
 function inventory(){
  const selected=inventoryStockSelection();
  const valueAtCost=selected.reduce((sum,product)=>sum+product.stock*product.cost,0);
@@ -184,7 +176,7 @@ function inventory(){
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  ${inventoryRiskOnly?'<p><button class="btn" data-clear-risk>Quitar filtro: reposición (sin ejemplos)</button></p>':''}
  <p><small>Margen referencial sobre el precio de venta. Compara costos y precios con el mismo tratamiento de IVA.</small></p>
- <div id="inventory-results">${inventoryResults()}</div></section>`+goodsReceiptHistory()+stockMovementHistory();
+ <div id="inventory-results">${inventoryResults()}</div></section>`+goodsReceiptHistory()+stockKardex();
 }
 let financeMonth='';
 let financeSpan=6;
@@ -312,7 +304,7 @@ editor.addEventListener('submit',e=>{
  if(kind==='product'){
   if(!f.name.trim()||!code)return error('Completa el nombre y el código.');
   if(data.products.some(p=>p.code===code))return error('Ya existe un producto con ese código.');
-  data.products.push({name:f.name.trim(),code,category:f.category,stock:+f.stock,min:+f.min,cost:+f.cost});
+  data.products.push({name:f.name.trim(),code,category:f.category,stock:+f.stock,openingStock:+f.stock,min:+f.min,cost:+f.cost});
   query='';category='';inventoryPage=1;
  }else if(kind==='price'){
   const product=data.products.find(p=>p.code===code);
@@ -327,7 +319,7 @@ editor.addEventListener('submit',e=>{
   const next=product.stock+(f.type==='in'?1:-1)*quantity;
   if(next<0)return error('El ajuste supera el stock disponible.');
   product.stock=next;
-  (data.stockMovements??=[]).unshift({date:today(),product:product.name,type:f.type,quantity,note:f.note.trim()});
+  (data.stockMovements??=[]).unshift({date:today(),product:product.name,code:product.code,type:f.type,quantity,note:f.note.trim()});
  }else if(kind==='cash'){
   if(!f.name.trim())return error('Escribe una descripción.');
   if(page==='finanzas')financeMonth=f.date.slice(0,7);
@@ -391,5 +383,5 @@ window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,
 </script>
 <script src="sales-documents.js?v=nexa-ia-21"></script>
 <script src="nexa-ai.js?v=8"></script>
-<script src="inventory-receipts.js?v=2"></script>
+<script src="inventory-receipts.js?v=3"></script>
 <script src="operations.js?v=ventas-23"></script></body></html>

@@ -15,15 +15,66 @@ const goodsDocumentTypes=['Sin documento','Factura','Guía de despacho','Boleta'
 let goodsLines=[];
 const goodsCost=lines=>lines.reduce((sum,line)=>sum+line.quantity*line.cost,0);
 
-function goodsReceiptHistory(){
+function inventoryMovementRecords(){
  const receipts=data.goodsReceipts??[];
+ const receiptIds=new Set(receipts.map(receipt=>receipt.id));
+ const purchases=receipts.flatMap(receipt=>receipt.lines.map(line=>({
+  ...line,date:receipt.date,supplier:receipt.supplier,document:[receipt.documentType,receipt.documentNumber].filter(Boolean).join(' '),
+  type:'in',purchase:true,amount:line.quantity*line.cost,note:receipt.note
+ })));
+ const otherMovements=(data.stockMovements??[]).filter(move=>!receiptIds.has(move.receiptId))
+  .map(move=>({...move,purchase:Boolean(move.receiptId)}));
+ return [...purchases,...otherMovements].sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function goodsReceiptHistory(){
+ const movements=inventoryMovementRecords();
  return `<details class="card stock-movement-history"><summary>Historial de recepciones</summary>
- ${receipts.length?receipts.map(receipt=>`<details class="goods-history-entry"><summary>${esc(receipt.date.split('-').reverse().join('/'))} ·
- ${esc(receipt.supplier||'Proveedor sin indicar')} · ${esc(receipt.documentType)} ${esc(receipt.documentNumber)} · ${clp(goodsCost(receipt.lines))}</summary>
- ${receipt.note?`<p class="stock-movement-note">${esc(receipt.note)}</p>`:''}
- <div class="table-wrap"><table><thead><tr><th>Código</th><th>Producto</th><th>Unidades</th><th>Costo unitario</th><th>Subtotal</th></tr></thead>
- <tbody>${receipt.lines.map(line=>`<tr>${td(line.code)}${td(line.product)}${td(line.quantity)}${td(clp(line.cost))}${td(clp(line.quantity*line.cost))}</tr>`).join('')}</tbody></table></div></details>`).join(''):
- '<p>Aún no hay recepciones registradas.</p>'}</details>`;
+ ${movements.length?`<div class="table-wrap" tabindex="0" role="region" aria-label="Historial de recepciones"><table>
+ <thead><tr><th>Fecha</th><th>Producto</th><th>Proveedor</th><th>Tipo</th><th>Unidades</th><th>Factura</th><th>Monto</th></tr></thead>
+ <tbody>${movements.map(move=>`<tr>${td(move.date.split('-').reverse().join('/'))}<td>${esc(move.product)}
+  ${move.note?`<br><small class="stock-movement-note">${esc(move.note)}</small>`:''}</td>${td(move.supplier||'—')}
+  ${td(move.purchase?'Entrada por recepción':stockAdjustmentLabels[move.type]??'—')}${td(move.quantity)}
+  ${td(move.document||'—')}${td(move.amount==null?'—':clp(move.amount))}</tr>`).join('')}</tbody></table></div>`:
+ '<p>Aún no hay recepciones ni ajustes registrados.</p>'}</details>`;
+}
+
+function stockKardex(){
+ const byCode=new Map();
+ const byName=new Map();
+ for(const product of data.products){
+  const row={product,purchases:0,sales:0,adjustments:0,waste:0};
+  byCode.set(product.code,row);
+  byName.set(product.name,byName.has(product.name)?null:row);
+ }
+ const findProduct=(code,name)=>code?byCode.get(code):byName.get(name);
+ for(const move of inventoryMovementRecords()){
+  const row=findProduct(move.code,move.product);
+  if(!row)continue;
+  if(move.purchase)row.purchases+=move.quantity;
+  else if(move.type==='waste')row.waste+=move.quantity;
+  else if(move.type==='in'||move.type==='out')row.adjustments+=(move.type==='in'?1:-1)*move.quantity;
+ }
+ for(const sale of data.sales){
+  if(!isRecordedSale(sale)||sale.creditOf||sale.documentType==='Nota de crédito'||sale.total<0)continue;
+  for(const line of sale.lines){
+   // Older tickets have names only. Services in those tickets never deducted inventory.
+   if(!line.productCode&&plans.some(plan=>plan.name===line.name))continue;
+   const row=findProduct(line.productCode,line.name);
+   if(row)row.sales+=line.qty;
+  }
+ }
+ return `<details class="card stock-movement-history"><summary>Movimiento de stock (Kardex)</summary>
+ <p><small>Saldo final = entradas o compras − salidas o ventas + ajustes netos − mermas. Las entradas incluyen el stock inicial. En productos antiguos, el saldo inicial se reconstruye con el stock actual y los movimientos disponibles.</small></p>
+ <div class="table-wrap" tabindex="0" role="region" aria-label="Kardex de inventario"><table>
+ <thead><tr><th>Producto</th><th>Código del producto</th><th>Entradas o compras</th><th>Salidas o ventas</th><th>Ajustes</th><th>Mermas</th><th>Saldo final</th></tr></thead>
+ <tbody>${[...byCode.values()].map(({product,purchases,sales,adjustments,waste})=>{
+  const opening=product.openingStock??(product.stock-purchases+sales-adjustments+waste);
+  const entries=opening+purchases;
+  const balance=entries-sales+adjustments-waste;
+  return `<tr>${td(product.name)}${td(product.code)}<td>${entries}<br><small>Inicial: ${opening} · Compras: ${purchases}</small></td>
+   ${td(sales)}${td(adjustments>0?'+'+adjustments:adjustments)}${td(waste)}<td><strong>${balance}</strong></td></tr>`;
+ }).join('')||'<tr><td colspan="7">No hay productos registrados.</td></tr>'}</tbody></table></div></details>`;
 }
 
 function refreshGoodsLines(){
@@ -129,7 +180,7 @@ function finishGoodsReceipt(){
   product.price=productSalePrice(product);
   product.stock+=line.quantity;
   product.cost=line.cost;
-  movements.unshift({date:receipt.date,product:line.product,type:'in',quantity:line.quantity,note:movementNote,receiptId:receipt.id});
+  movements.unshift({date:receipt.date,product:line.product,code:line.code,type:'in',quantity:line.quantity,note:movementNote,receiptId:receipt.id});
  }
  (data.goodsReceipts??=[]).unshift(receipt);
  goodsLines=[];
