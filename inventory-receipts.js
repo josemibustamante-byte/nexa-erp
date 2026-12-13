@@ -6,8 +6,8 @@ const inventoryMarginFormat = new Intl.NumberFormat('es-CL',{style:'percent',max
 function inventoryMargin(product){
  const price=productSalePrice(product);
  const margin=(price-product.cost)/price;
- const label=margin<0?'Bajo costo':margin<.25?'Margen bajo':'Margen';
- return `<small class="${margin<.25?'inventory-margin-warning':''}">${label} · ${inventoryMarginFormat.format(margin)}</small>`;
+ const label=margin<0?'Bajo costo':margin<.30?'Margen bajo':'Margen';
+ return `<small class="inventory-margin ${margin<.30?'inventory-margin-warning':''}">${label} · ${inventoryMarginFormat.format(margin)}</small>`;
 }
 
 const goodsDialog=document.querySelector('#goods-receipt');

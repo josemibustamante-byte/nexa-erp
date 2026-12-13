@@ -415,6 +415,7 @@ function openNexaModule(link) {
   query='';
   category='';
   inventoryPage=1;
+  inventoryStockFilter='';
   inventoryRiskOnly=true;
  }
  const showResults=()=>{

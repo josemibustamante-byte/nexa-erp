@@ -445,7 +445,14 @@ form[data-kind="stock"] textarea {
 .goods-line { grid-template-columns: minmax(155px,2fr) repeat(2,minmax(100px,1fr)) auto; align-items: end; }
 .goods-error { color: #a32735; margin-bottom: 8px; }
 .goods-receipt-footer, .goods-history-entry { margin-top: 12px; }
-.inventory-margin-warning { color: #9b2b1d; font-weight: 700; }
+.inventory-margin { color: #185aae; font-weight: 700; }
+.inventory-margin-warning { color: #a32735; }
+.inventory-stock-button { text-align: start; color: inherit; }
+.inventory-stock-button[aria-pressed="true"] { border-color: #159451; }
+.inventory-stock-button:focus-visible { outline: 2px solid #159451; outline-offset: 2px; }
+@media (hover: hover) {
+  .inventory-cards > .metric:hover { outline: 5.6px solid #16a34a; outline-offset: -5.6px; }
+}
 @media (max-width: 640px) {
  .goods-fields, .goods-line { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .goods-line label:first-child { grid-column: 1 / -1; }
