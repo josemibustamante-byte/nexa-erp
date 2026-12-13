@@ -33,7 +33,7 @@ const nexaNumber = new Intl.NumberFormat('es-CL', {maximumFractionDigits: 1});
 const nexaDate = date => date.split('-').reverse().join('/');
 const nexaMonthEnd = month => dateOffset(shiftMonth(month,1)+'-01',-1);
 const nexaSalesLink = (from,to) => ({module:'ventas',label:'Ver ventas del período',from,to});
-const nexaCashLink = month => ({module:'finanzas',label:'Ver movimientos en Finanzas',month});
+const nexaCashLink = month => ({module:'finanzas',label:'Ver movimientos en Resultados',month});
 const nexaRangeLabel = (from,to) => from===to ? nexaDate(from) : nexaDate(from)+' al '+nexaDate(to);
 
 function nexaPeriod(q, now, defaultPeriod) {
@@ -144,7 +144,7 @@ function nexaCashResponse(q,movements,now) {
   (profit?' NEXA tampoco dispone de los costos históricos necesarios para calcular la utilidad.':''),links};
  const flow=clp(row.income-row.expenses);
  const text=profit?'La utilidad contable no se puede calcular con los datos disponibles. Falta el costo histórico de lo vendido y el detalle contable. Este es el flujo de caja de '+period+'.':
-  /gast|egres|desembol/.test(q)?'Egresos registrados en Finanzas para '+period+'. Incluyen las devoluciones registradas como egresos.':'Resumen de caja de '+period+'.';
+  /gast|egres|desembol/.test(q)?'Egresos registrados en Resultados para '+period+'. Incluyen las devoluciones registradas como egresos.':'Resumen de caja de '+period+'.';
  return {text,cards:[['Ingresos',clp(row.income)],['Egresos',clp(row.expenses)],['Flujo de caja',flow]],links};
 }
 
@@ -155,7 +155,7 @@ function nexaExecutiveSummary(snapshot,now) {
  const cash=monthlyCashTotals(snapshot.movements).get(month);
  const risks=stockRisk(snapshot.products);
  return {
-  text:'Resumen ejecutivo de '+financeLabel(month)+'. Las ventas se muestran hasta hoy y la caja corresponde al mes seleccionado en Finanzas.',
+  text:'Resumen ejecutivo de '+financeLabel(month)+'. Las ventas se muestran hasta hoy y la caja corresponde al mes seleccionado en Resultados.',
   cards:[
    ['Ventas',sales.length?clp(sumSaleTotals(sales)):'Sin registros'],
    ['Egresos',cash?clp(cash.expenses):'Sin registros'],
@@ -185,7 +185,7 @@ const nexaLocalProvider = {
     cards:[['Productos por reponer',nexaNumber.format(rows.length)]],
     ...(rows.length?{table:{columns:['Producto','Stock','Mínimo'],rows:rows.map(p=>[p.name,p.stock,p.min])}}:{}),links};
   }
-  if (/gast|egres|caja|finanz|flujo|utilidad|ganancia|margen|rentabili|beneficio|ingreso/.test(q)) return nexaCashResponse(q,snapshot.movements,now);
+  if (/gast|egres|caja|finanz|resultados|flujo|utilidad|ganancia|margen|rentabili|beneficio|ingreso/.test(q)) return nexaCashResponse(q,snapshot.movements,now);
   if (/vent|vend|factur|recaud|graf|cuanto.*(?:hicimos|entro)/.test(q)) return nexaSalesAnalysis(q,snapshot.sales,now);
   if (/tarea/.test(q)) {
    const rows=snapshot.tasks.filter(task=>!task[1]);

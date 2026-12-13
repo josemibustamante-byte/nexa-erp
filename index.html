@@ -8,10 +8,11 @@
 :root{--navy:#0b1e31;--ink:#102238;--muted:#526579;--teal:#087f83;--mint:#dbf8f1;--border:#e1e8ee;--bg:#f5f8fa}*{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button{cursor:pointer}a{color:var(--teal);text-decoration:none;font-weight:650}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.055em}h2{font-size:19px;letter-spacing:-.035em}small,.muted{color:var(--muted)}.shell{display:grid;grid-template-columns:226px minmax(0,1fr);min-height:100vh}aside{background:var(--navy);color:white;padding:27px 17px;display:flex;flex-direction:column;gap:34px}.brand{display:flex;align-items:center;gap:12px;margin:0 9px}.mark{display:grid;place-items:center;background:linear-gradient(135deg,#1be1c8,#067eab);width:43px;height:43px;border-radius:12px;font-size:26px;font-weight:900;font-style:italic;color:#082438}.brand b{display:block;font-size:26px;line-height:1;letter-spacing:.03em}.brand small{font-size:10px;color:#d3e5ee;letter-spacing:.29em}nav{display:grid;gap:7px}nav a{color:#d2dfe8;padding:12px;border-radius:10px;display:flex;gap:11px;align-items:center;font-size:14px}nav a[aria-current=page]{background:#087e83;color:white}nav a:hover{background:#146777}.workspace{margin-top:auto;border:1px solid #2c4357;border-radius:12px;padding:13px;color:#d4e7ef}.top{height:67px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--border);background:white;display:flex;justify-content:space-between;align-items:center;gap:12px}.top span{background:var(--mint);color:#096557;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}main{padding:26px clamp(16px,3vw,36px) 38px;max-width:1700px;margin:auto}.heading,.between{display:flex;align-items:center;justify-content:space-between;gap:13px}.heading{margin-bottom:22px;flex-wrap:wrap}.heading p{color:var(--muted);margin-top:3px}.cards,.home-grid,.split{display:grid;gap:16px}.cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.home-grid{grid-template-columns:minmax(0,1fr) 280px}.split{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.card{min-width:0;background:white;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 3px 9px #0b223307}.metric{display:flex;flex-direction:column;gap:6px}.metric strong{font-size:clamp(19px,2.2vw,29px);letter-spacing:-.055em}.icon{display:inline-grid;place-items:center;width:24px;height:24px;flex:none}.icon svg{width:20px;height:20px}.metric .icon{width:35px;height:35px;color:var(--teal);background:var(--mint);border-radius:9px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.btn,input,select{border:1px solid var(--border);border-radius:9px;background:white;color:var(--ink);padding:9px 12px}.btn:hover{border-color:var(--teal)}.primary,.btn.selected{background:var(--teal);color:white;border-color:var(--teal);font-weight:700}.list{list-style:none;padding:0;margin:12px 0 0}.list li{padding:10px 0;border-bottom:1px solid #eef2f5}.list li:last-child{border:0}.badge{white-space:nowrap;background:var(--mint);color:#086750;padding:4px 9px;border-radius:30px;font-size:12px;font-weight:700}.warn{background:#ffeded;color:#a92837}.chart{margin-top:13px}.chart svg{width:100%;display:block}.labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.promo{background:radial-gradient(ellipse at 15% 0%,#075962,transparent 65%),var(--navy);color:white;align-self:start;padding:22px}.promo p{color:#b9d1df;margin:8px 0 17px}.promo .icon{color:#4ff3db}.wave{width:100%;height:75px;display:block;margin-bottom:12px}.promo .btn{width:100%;margin:5px 0}.promo .primary{background:#53ebd6;color:#072838;border-color:#53ebd6}.table-wrap{overflow:auto;margin-top:13px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid var(--border)}th{background:#eff4f7;font-size:13px}.tools{margin-bottom:12px}.tools input{flex:1;min-width:170px}.task input{accent-color:var(--teal);margin-right:8px}.chat{display:grid;gap:10px;max-height:460px;overflow:auto;margin:15px 0}.bubble{background:#f0f5f8;border-radius:12px;padding:12px 15px;max-width:90%;white-space:pre-wrap}.bubble.me{background:var(--mint);justify-self:end}.composer{display:flex;gap:8px}.composer input{min-width:0;flex:1}dialog{border:1px solid var(--border);border-radius:16px;color:var(--ink);width:min(440px,calc(100% - 30px));padding:22px}dialog::backdrop{background:#07192b88}dialog form,dialog label{display:grid;gap:8px}dialog form{gap:13px}progress{width:100%;accent-color:var(--teal)}.bars{height:174px;display:flex;align-items:stretch;justify-content:space-around;gap:5px;border-bottom:1px solid var(--border);margin-top:16px;background:repeating-linear-gradient(to top,transparent 0 32px,#eff3f5 33px 34px)}.bar-group{display:flex;align-items:end;gap:4px;width:12%;justify-content:center}.bar-group i{width:42%;border-radius:5px 5px 0 0;background:#14ad99}.bar-group i+i{background:#afc2d1}.notice{min-height:1.4em;color:#096557;margin-bottom:5px}.quiet{font-size:13px;margin-top:10px}
 @media(max-width:1150px){.home-grid{grid-template-columns:1fr}.promo{max-width:none}.wave{height:55px}}@media(max-width:850px){.shell{grid-template-columns:1fr}aside{position:static;padding:13px;gap:13px}.workspace{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:8px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:570px){.split{grid-template-columns:1fr}.card{padding:13px}.top{height:54px}.cards{gap:8px}main{padding-top:16px}}
 </style>
-<link rel="stylesheet" href="dashboard.css?v=nexa-ia-21">
+<link rel="stylesheet" href="dashboard.css?v=recepcion-stock-22">
 </head>
 <body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><div class="row"><span>Datos ficticios</span><a class="top-alert" href="#alertas" aria-label="Ver alertas">♧</a><b class="avatar" aria-label="Equipo NEXA">CB</b></div></header><main id="app"></main></div></div>
 <dialog id="editor"></dialog>
+<dialog id="goods-receipt" aria-labelledby="goods-receipt-title"></dialog>
 <button type="button" id="nexa-ai-launch" aria-label="Abrir NEXA IA" aria-haspopup="dialog"></button>
 <dialog id="nexa-ai-panel" aria-label="NEXA IA"></dialog>
 <script>
@@ -97,7 +98,7 @@ function refreshStoredWorkspace(){
 const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
-const modules={inicio:'Inicio',ventas:'Ventas',inventario:'Inventario',finanzas:'Finanzas',clientes:'Clientes',clases:'Clases',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
+const modules={inicio:'Inicio',ventas:'Ventas',inventario:'Inventario',finanzas:'Resultados',clientes:'Clientes',clases:'Clases',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
 const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros'];
 let page='inicio', range='Hoy', message='', query='', category='', inventoryRiskOnly=false;
 const stockRisk=(products=data.products)=>products.filter(p=>p.stock===0||p.stock<p.min);
@@ -145,8 +146,8 @@ function inventoryResults(){
  const pages=Math.max(1,Math.ceil(products.length/5));
  inventoryPage=Math.min(inventoryPage,pages);
  const start=(inventoryPage-1)*5;
- const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td><button class="btn" data-move="${esc(p.code)}">Mover stock</button></td></tr>`).join('')||'<tr><td colspan="7">No hay productos que coincidan.</td></tr>';
- const headers=[['Producto','name'],['Código','code'],['Categoría'],['Stock actual','stock'],['Stock mínimo','min'],['Estado'],['Acciones']];
+ const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td>${clp(p.cost)}</td><td><strong>${clp(productSalePrice(p))}</strong><br>${inventoryMargin(p)}</td><td><div class="row"><button class="btn" data-price="${esc(p.code)}">Editar precio</button><button class="btn" data-move="${esc(p.code)}">Mover stock</button></div></td></tr>`).join('')||'<tr><td colspan="9">No hay productos que coincidan.</td></tr>';
+ const headers=[['Producto','name'],['Código','code'],['Categoría'],['Stock actual','stock'],['Stock mínimo','min'],['Estado'],['Costo unitario'],['Precio de venta'],['Acciones']];
  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de inventario"><table><thead><tr>${headers.map(([label,key])=>{
   const active=key&&key===inventorySort.key;
   return `<th scope="col" ${active?'aria-sort="'+(inventorySort.direction===1?'ascending':'descending')+'"':''}>${key?`<button class="inventory-sort" data-inventory-sort="${key}">${label} <span aria-hidden="true">${active?(inventorySort.direction===1?'↑':'↓'):'↕'}</span></button>`:label}</th>`;
@@ -163,12 +164,13 @@ function stockMovementHistory(){
  </details>`;
 }
 function inventory(){
- return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Registrar movimiento</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
+ return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Registrar movimiento</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
  `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario')}${metric('Con stock',data.products.length-stockRisk().length,'inventario')}${metric('Stock bajo',data.products.filter(p=>p.stock>0&&p.stock<p.min).length,'inventario')}${metric('Sin stock',data.products.filter(p=>p.stock===0).length,'inventario')}${metric('Valor del inventario al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
  <section class="card inventory-table"><div class="row tools"><input id="search" type="search" aria-label="Buscar producto" placeholder="Buscar por nombre o código" value="${esc(query)}"><select id="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categories.map(c=>`<option ${c===category?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  ${inventoryRiskOnly?'<p><button class="btn" data-clear-risk>Quitar filtro: reposición (sin ejemplos)</button></p>':''}
- <div id="inventory-results">${inventoryResults()}</div></section>`+stockMovementHistory();
+ <p><small>Margen referencial sobre el precio de venta. Compara costos y precios con el mismo tratamiento de IVA.</small></p>
+ <div id="inventory-results">${inventoryResults()}</div></section>`+goodsReceiptHistory()+stockMovementHistory();
 }
 let financeMonth='';
 let financeSpan=6;
@@ -226,8 +228,8 @@ function finance(){
   ...(flow<0?[alertItem('danger','Flujo de caja negativo','Los egresos superan los ingresos del mes.','finanzas')]:[]),
   ...(risks?[alertItem('caution','Stock en riesgo',risks+' productos requieren reposición.','inventario')]:[])
  ];
- return heading('Finanzas','Controla ingresos, egresos y flujo de caja.',`<div class="row">
- <select id="finance-month" aria-label="Mes de Finanzas">${months.map(month=>`<option value="${month}" ${month===selected?'selected':''}>${financeLabel(month)}</option>`).join('')}</select>
+ return heading('Resultados','Controla ingresos, egresos y flujo de caja.',`<div class="row">
+ <select id="finance-month" aria-label="Mes de Resultados">${months.map(month=>`<option value="${month}" ${month===selected?'selected':''}>${financeLabel(month)}</option>`).join('')}</select>
  ${financeRecordedOnly?'<button class="btn" data-clear-finance-recorded>Quitar filtro: sin ejemplos</button>':''}
  <button class="btn primary" data-open="cash">+ Registrar movimiento</button></div>`)+
  `<div class="cards finance-metrics">${metric('Ingresos del mes',clp(current.income),'finanzas',delta(current.income,previous.income))}
@@ -265,6 +267,12 @@ function openEditor(kind,code=''){
  if(kind==='product'){
   title='Agregar producto';
   fields=field('Nombre','name','text','maxlength="70"')+field('Código','code','text','maxlength="30"')+select('Categoría','category',categories.map(c=>`<option>${c}</option>`).join(''))+field('Stock inicial','stock','number','min="0" max="999999" value="0"')+field('Stock mínimo','min','number','min="0" max="999999" value="1"')+field('Costo unitario (CLP)','cost','number','min="0" max="999999999"');
+ }else if(kind==='price'){
+  const product=data.products.find(p=>p.code===code);
+  if(!product)return;
+  title='Editar precio de venta';
+  fields=`<p>${esc(product.name)} · Costo unitario ${clp(product.cost)}</p><input type="hidden" name="code" value="${esc(code)}">`+
+   field('Precio de venta (CLP)','price','number','min="1" max="999999999" value="'+productSalePrice(product)+'"');
  }else if(kind==='stock'){
   title='Registrar movimiento de stock';
   fields=select('Producto','code',data.products.map(p=>`<option value="${esc(p.code)}" ${p.code===code?'selected':''}>${esc(p.name)}</option>`).join(''))+select('Tipo','type','<option value="in">Entrada</option><option value="out">Salida</option>')+field('Unidades','qty','number','min="1" max="999999"')+
@@ -291,6 +299,10 @@ editor.addEventListener('submit',e=>{
   if(data.products.some(p=>p.code===code))return error('Ya existe un producto con ese código.');
   data.products.push({name:f.name.trim(),code,category:f.category,stock:+f.stock,min:+f.min,cost:+f.cost});
   query='';category='';inventoryPage=1;
+ }else if(kind==='price'){
+  const product=data.products.find(p=>p.code===code);
+  if(!product)return error('Selecciona un producto.');
+  product.price=Number(f.price);
  }else if(kind==='stock'){
   const product=data.products.find(p=>p.code===code);
   if(!product)return error('Selecciona un producto.');
@@ -335,6 +347,7 @@ app.addEventListener('click',e=>{
  if(d.financeSpan){financeSpan=Number(d.financeSpan);render();app.querySelector('[data-finance-span].selected').focus()}
  if(d.open)openEditor(d.open);
  if(d.move)openEditor('stock',d.move);
+ if(d.price)openEditor('price',d.price);
  if(d.replenish)openEditor('stock',d.replenish);
  if(d.clearRisk!==undefined){inventoryRiskOnly=false;render()}
  if(d.clearFinanceRecorded!==undefined){financeRecordedOnly=false;render()}
@@ -353,5 +366,6 @@ app.addEventListener('change',e=>{
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
 </script>
 <script src="sales-documents.js?v=nexa-ia-21"></script>
-<script src="nexa-ai.js?v=5"></script>
-<script src="operations.js?v=nexa-ia-21"></script></body></html>
+<script src="nexa-ai.js?v=6"></script>
+<script src="inventory-receipts.js?v=1"></script>
+<script src="operations.js?v=recepcion-stock-22"></script></body></html>

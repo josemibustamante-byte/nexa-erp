@@ -60,7 +60,7 @@ const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD')
 const sku = (key) => {
  if (key.startsWith('plan:')) return plans.find(p => p.code === key.slice(5));
  const product = data.products.find(p => p.code === key.slice(4));
- return product && {name: product.name, price: Math.max(100, Math.ceil(product.cost * 1.6 / 100) * 100), product};
+ return product && {name: product.name, price: productSalePrice(product), product};
 };
 const closedToday = () => data.closures.some(c => c.date === today());
 const settlementMethods = date => data.sales.some(sale => sale.date===date && sale.method==='Tarjeta')

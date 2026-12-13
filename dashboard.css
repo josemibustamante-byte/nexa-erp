@@ -434,3 +434,19 @@ form[data-kind="stock"] textarea {
   #nexa-ai-panel { inset-inline: 8px; width: auto; }
   #nexa-ai-panel .chat { max-height: 42dvh; }
 }
+
+#goods-receipt { width: min(940px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+#goods-receipt h2 { margin: 0; }
+.goods-fields { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 14px 0; }
+.goods-fields label { display: grid; gap: 4px; }
+.goods-fields input, .goods-fields select, .goods-fields textarea { width: 100%; }
+.goods-fields textarea { font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; resize: vertical; }
+.goods-note { grid-column: 1 / -1; }
+.goods-line { grid-template-columns: minmax(155px,2fr) repeat(2,minmax(100px,1fr)) auto; align-items: end; }
+.goods-error { color: #a32735; margin-bottom: 8px; }
+.goods-receipt-footer, .goods-history-entry { margin-top: 12px; }
+.inventory-margin-warning { color: #9b2b1d; font-weight: 700; }
+@media (max-width: 640px) {
+ .goods-fields, .goods-line { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .goods-line label:first-child { grid-column: 1 / -1; }
+}
