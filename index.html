@@ -52,8 +52,13 @@ const key='nexa-preview-v1';
 const demoProductCodes=new Set(initial.products.map(product=>product.code));
 const demoMovementKeys=new Set(initial.movements.map(move=>JSON.stringify([move.name,move.date,move.amount])));
 const demoTaskNames=new Set(initial.tasks.map(task=>task[0]));
-let data;
-try{data=JSON.parse(localStorage.getItem(key))||initial}catch{data=initial}
+let data=initial;
+let loadedStorage=null;
+let changesOnlyInMemory=false;
+try {
+ loadedStorage=localStorage.getItem(key);
+ data=JSON.parse(loadedStorage)||initial;
+} catch {}
 const sampleBars=[
  ['demo-bar-nueces','Barra de proteína de nueces',18,1050],
  ['demo-bar-vegana','Barra de proteína vegana cacao',22,1200],
@@ -66,7 +71,29 @@ for(const [code,name,stock,cost] of sampleBars){
  if(!data.products.some(product=>product.code===code))data.products.push({code,name,stock,cost,category:'Snacks',min:5});
 }
 
-function save(){try{localStorage.setItem(key,JSON.stringify(data));return 'Cambio guardado en este navegador.'}catch{return 'Cambio aplicado durante esta sesión.'}}
+function save(){
+ try {
+  const snapshot=JSON.stringify(data);
+  localStorage.setItem(key,snapshot);
+  loadedStorage=snapshot;
+  changesOnlyInMemory=false;
+  return 'Cambio guardado en este navegador.';
+ } catch {
+  changesOnlyInMemory=true;
+  return 'Cambio aplicado durante esta sesión.';
+ }
+}
+function refreshStoredWorkspace(){
+ if(changesOnlyInMemory)return;
+ try {
+  const snapshot=localStorage.getItem(key);
+  if(!snapshot||snapshot===loadedStorage)return;
+  const latest=JSON.parse(snapshot);
+  if(!latest||!['sales','products','movements','customers','closures','dismissedAlerts','tasks'].every(field=>Array.isArray(latest[field])))return;
+  data=latest;
+  loadedStorage=snapshot;
+ } catch {}
+}
 const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
@@ -326,5 +353,5 @@ app.addEventListener('change',e=>{
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
 </script>
 <script src="sales-documents.js?v=nexa-ia-21"></script>
-<script src="nexa-ai.js?v=4"></script>
+<script src="nexa-ai.js?v=5"></script>
 <script src="operations.js?v=nexa-ia-21"></script></body></html>

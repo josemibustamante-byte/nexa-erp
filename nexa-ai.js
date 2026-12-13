@@ -85,7 +85,13 @@ function nexaSalesAnalysis(q, sales, now) {
  const [from,to]=nexaPeriod(q,now,'day');
  const included=sales.filter(s=>s.date>=from&&s.date<=to);
  const links=[nexaSalesLink(from,to)];
- if (!included.length) return {text:'No hay ventas registradas para '+nexaRangeLabel(from,to)+'.',links};
+ if (!included.length) {
+  const latest=sales.reduce((date,sale)=>sale.date>date&&sale.date<=now?sale.date:date,'');
+  const detail=latest?'La fecha de venta más reciente en este navegador es '+nexaDate(latest)+'.':
+   'Este navegador aún no tiene ventas de caja guardadas.';
+  return {text:'No hay ventas registradas para '+nexaRangeLabel(from,to)+'.',detail,
+   links:latest?[...links,{...nexaSalesLink(latest,latest),label:'Ver la fecha más reciente'}]:links};
+ }
  const sorted=[...included].sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
  return {
   text:'Ventas registradas del '+nexaRangeLabel(from,to)+'. El total incorpora las notas de crédito.',
@@ -261,6 +267,7 @@ function refreshNexaChats() {
 function submitNexaQuestion(question) {
  if (!question) return;
  stopNexaVoice(true);
+ refreshStoredWorkspace();
  const answer=nexaLocalProvider.answer(question,nexaDataSnapshot(),today());
  nexaChat=[...nexaChat,{question,answer}].slice(-25);
  try { sessionStorage.setItem(nexaHistoryKey,JSON.stringify(nexaChat)); } catch {}
@@ -361,6 +368,7 @@ function startNexaVoice(form) {
 
 function openNexaModule(link) {
  if (!['ventas','finanzas','inventario','tareas'].includes(link.module)) return;
+ refreshStoredWorkspace();
  stopNexaVoice(true);
  if (nexaPanel.open) nexaPanel.close();
  if (link.module==='ventas') {
