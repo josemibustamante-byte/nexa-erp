@@ -160,16 +160,17 @@ function inventoryResults(){
  <div class="between inventory-footer"><small role="status">${products.length?`Mostrando ${start+1}–${Math.min(start+5,products.length)} de ${products.length} productos`:'0 productos'}</small>
  <div class="row"><button class="btn" data-inventory-page="${inventoryPage-1}" ${inventoryPage===1?'disabled':''}>Anterior</button><span>${inventoryPage} / ${pages}</span><button class="btn" data-inventory-page="${inventoryPage+1}" ${inventoryPage===pages?'disabled':''}>Siguiente</button></div></div>`;
 }
+const stockAdjustmentLabels={in:'Entrada',out:'Salida',waste:'Merma'};
 function stockMovementHistory(){
  const movements=data.stockMovements??[];
  return `<details class="card stock-movement-history"><summary>Historial de movimientos de stock</summary>
   ${movements.length?`<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Unidades</th><th>Observación</th></tr></thead>
-  <tbody>${movements.map(move=>`<tr>${td(move.date)}${td(move.product)}${td(move.type==='in'?'Entrada':'Salida')}${td(move.quantity)}
+  <tbody>${movements.map(move=>`<tr>${td(move.date)}${td(move.product)}${td(stockAdjustmentLabels[move.type]??'Salida')}${td(move.quantity)}
    <td class="stock-movement-note">${esc(move.note||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p>Aún no hay movimientos manuales registrados.</p>'}
  </details>`;
 }
 function inventory(){
- return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Ajuste de stock</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
+ return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Ajuste de stock</button><button class="btn primary" data-open="product">+ Crear producto</button></div>`)+
  `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario','','')}${metric('Con stock',data.products.filter(p=>inventoryStockState(p)==='available').length,'inventario','','available')}${metric('Stock bajo',data.products.filter(p=>inventoryStockState(p)==='low').length,'inventario','','low')}${metric('Sin stock',data.products.filter(p=>inventoryStockState(p)==='empty').length,'inventario','','empty')}${metric('Valor del inventario al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
  <section class="card inventory-table"><div class="row tools"><input id="search" type="search" aria-label="Buscar producto" placeholder="Buscar por nombre o código" value="${esc(query)}"><select id="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categories.map(c=>`<option ${c===category?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
@@ -271,7 +272,7 @@ const select=(label,name,options)=>`<label>${label}<select name="${name}" requir
 function openEditor(kind,code=''){
  let title='',fields='';
  if(kind==='product'){
-  title='Agregar producto';
+  title='Crear producto';
   fields=field('Nombre','name','text','maxlength="70"')+field('Código','code','text','maxlength="30"')+select('Categoría','category',categories.map(c=>`<option>${c}</option>`).join(''))+field('Stock inicial','stock','number','min="0" max="999999" value="0"')+field('Stock mínimo','min','number','min="0" max="999999" value="1"')+field('Costo unitario (CLP)','cost','number','min="0" max="999999999"');
  }else if(kind==='price'){
   const product=data.products.find(p=>p.code===code);
@@ -281,7 +282,7 @@ function openEditor(kind,code=''){
    field('Precio de venta (CLP)','price','number','min="1" max="999999999" value="'+productSalePrice(product)+'"');
  }else if(kind==='stock'){
   title='Ajuste de stock';
-  fields=select('Producto','code',data.products.map(p=>`<option value="${esc(p.code)}" ${p.code===code?'selected':''}>${esc(p.name)}</option>`).join(''))+select('Ajuste','type','<option value="in">Entrada</option><option value="out">Salida</option>')+field('Unidades','qty','number','min="1" max="999999"')+
+  fields=select('Producto','code',data.products.map(p=>`<option value="${esc(p.code)}" ${p.code===code?'selected':''}>${esc(p.name)}</option>`).join(''))+select('Ajuste','type',Object.entries(stockAdjustmentLabels).map(([value,label])=>`<option value="${value}">${label}</option>`).join(''))+field('Unidades','qty','number','min="1" max="999999"')+
    '<label>Observación (opcional)<textarea name="note" rows="3" maxlength="300" placeholder="Ej. Diferencia en el conteo físico o corrección de una venta"></textarea></label>';
  }else if(kind==='cash'){
   title='Registrar movimiento de caja';
@@ -310,11 +311,13 @@ editor.addEventListener('submit',e=>{
   if(!product)return error('Selecciona un producto.');
   product.price=Number(f.price);
  }else if(kind==='stock'){
+  refreshStoredWorkspace();
   const product=data.products.find(p=>p.code===code);
   if(!product)return error('Selecciona un producto.');
+  if(!Object.hasOwn(stockAdjustmentLabels,f.type))return error('Selecciona un ajuste.');
   const quantity=Number(f.qty);
   const next=product.stock+(f.type==='in'?1:-1)*quantity;
-  if(next<0)return error('La salida supera el stock disponible.');
+  if(next<0)return error('El ajuste supera el stock disponible.');
   product.stock=next;
   (data.stockMovements??=[]).unshift({date:today(),product:product.name,type:f.type,quantity,note:f.note.trim()});
  }else if(kind==='cash'){
