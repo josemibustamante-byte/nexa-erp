@@ -460,4 +460,6 @@ form[data-kind="stock"] textarea {
 
 .kardex-search { justify-content: center; margin-top: 12px; }
 .kardex-search input { width: min(100%, 340px); }
-.kardex-table th, .kardex-table td { text-align: center; }
+.kardex-table th, .kardex-table td { text-align: center; vertical-align: middle; }
+.kardex-table th:first-child, .kardex-table td:first-child:not([colspan]) { text-align: left; }
+.kardex-table .kardex-loss { color: #a32735; font-weight: 700; }

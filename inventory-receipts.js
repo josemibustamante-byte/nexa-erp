@@ -75,7 +75,8 @@ function stockKardex(){
   const entries=opening+purchases;
   const balance=entries-sales+adjustments-waste;
   return `<tr data-kardex-product="${esc(normalizeSaleText(product.name+' '+product.code))}">${td(product.name)}${td(product.code)}${td(entries)}
-   ${td(sales)}${td(adjustments>0?'+'+adjustments:adjustments)}${td(waste)}<td><strong>${balance}</strong></td></tr>`;
+   ${td(sales)}<td class="${adjustments<0?'kardex-loss':''}">${adjustments>0?'+'+adjustments:adjustments}</td>
+   <td class="${waste>0?'kardex-loss':''}">${waste}</td><td><strong>${balance}</strong></td></tr>`;
  }).join('')||'<tr><td colspan="7">No hay productos registrados.</td></tr>'}
  <tr id="kardex-no-matches" hidden><td colspan="7">No hay productos que coincidan con la búsqueda.</td></tr></tbody></table></div></details>`;
 }
