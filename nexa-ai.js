@@ -73,7 +73,7 @@ function nexaProductSales(q,sales,now){
    if(!words.every(word=>tokens.includes(word)||tokens.includes(word.replace(/s$/,''))||line.productCode===word))continue;
    const row=grouped.get(line.name)??{units:0,amount:0};
    row.units+=sign*line.qty;
-   row.amount+=sign*line.qty*line.price;
+   row.amount+=sign*(line.qty*line.price-(line.discountAmount??0));
    grouped.set(line.name,row);
   }
  }
@@ -407,7 +407,7 @@ function openNexaModule(link) {
  stopNexaVoice(true);
  if (nexaPanel.open) nexaPanel.close();
  if (link.module==='ventas') {
-  Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',recordedOnly:true});
+  Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',method:'',recordedOnly:true});
  } else if (link.module==='finanzas') {
   financeMonth=link.month;
   financeRecordedOnly=true;

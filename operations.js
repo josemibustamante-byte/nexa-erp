@@ -54,6 +54,7 @@ let cart = [];
 let saleQuery = '';
 let saleCustomer = '';
 let saleMethod = '';
+let saleDiscount=0;
 let saleDocumentType = 'Boleta';
 let creditSource = '';
 const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -70,6 +71,14 @@ const expectedPayments = (date) => Object.fromEntries(settlementMethods(date).ma
  method, sumSaleTotals(data.sales.filter(s => s.date === date && s.method === method))
 ]));
 const saleTotal = () => cart.reduce((sum, line) => sum + sku(line.key).price * line.qty, 0);
+const discountPercent=value=>Number.isFinite(value)&&value>=0&&value<=100;
+const saleDiscountAmount=(subtotal,percent)=>Math.round(subtotal*percent/100);
+function checkoutTotals(subtotal,percent){
+ const discount=saleDiscountAmount(subtotal,percent);
+ const total=subtotal-discount;
+ const net=Math.round(total/1.19);
+ return {discount,total,net,tax:total-net};
+}
 const options = (values) => values.map(value => `<option>${esc(value)}</option>`).join('');
 const td = (value) => `<td>${esc(value)}</td>`;
 
@@ -115,8 +124,8 @@ function saleWorkspace() {
  const isCredit=saleDocumentType==='Nota de crédito';
  const sources=creditableSales();
  const creditSale=sources.find(sale=>sale.id===creditSource);
- const gross=isCredit?(creditSale?.total??0):saleTotal();
- const net=Math.round(gross/1.19);
+ const subtotal=isCredit?(creditSale?.total??0):saleTotal();
+ const totals=checkoutTotals(subtotal,isCredit?0:saleDiscount);
  const paymentChoices=paymentMethods;
  return `<div class="pos-layout"><section class="card pos-catalog">
   <div class="between"><h2>Nueva venta</h2><button type="button" class="btn pos-cart-link" data-show-cart>Ver carrito (${quantity})</button></div>
@@ -150,11 +159,14 @@ function saleWorkspace() {
    ${isCredit?'':`<label>Cliente (opcional)
     <select name="customer"><option value="">Venta sin cliente</option>
     ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-   </label>`}
+   </label>
+   <label>Descuento (%) <input name="discount" type="number" min="0" max="100" step="0.01" value="${saleDiscount}"></label>`}
    <div class="pos-totals">
-    <div class="between"><span>Total neto</span><strong>${clp(net)}</strong></div>
-    <div class="between"><span>IVA (19%)</span><strong>${clp(gross-net)}</strong></div>
-    <div class="between pos-total"><span>${isCredit?'Total a devolver':'Total a cobrar'}</span><strong>${clp(gross)}</strong></div>
+    ${isCredit?'':`<div class="between"><span>Subtotal</span><strong>${clp(subtotal)}</strong></div>
+    <div class="between"><span>Descuento</span><strong data-checkout-total="discount">${clp(totals.discount)}</strong></div>`}
+    <div class="between"><span>Total neto</span><strong data-checkout-total="net">${clp(totals.net)}</strong></div>
+    <div class="between"><span>IVA (19%)</span><strong data-checkout-total="tax">${clp(totals.tax)}</strong></div>
+    <div class="between pos-total"><span>${isCredit?'Total a devolver':'Total a cobrar'}</span><strong data-checkout-total="total">${clp(totals.total)}</strong></div>
    </div>
    <button class="btn primary pos-confirm" ${(isCredit?creditSale:cart.length)?'':'disabled'}>${isCredit?'Registrar nota de crédito':'Confirmar venta'}</button>
   </form>
@@ -190,7 +202,7 @@ function registerCredit(form){
  const createdAt=new Date().toISOString();
  const date=today(new Date(createdAt));
  data.sales.push({id,date,createdAt,total:-sale.total,method:form.method,customer:sale.customer,
-  documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines});
+  documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines,discountPercent:sale.discountPercent,discountAmount:sale.discountAmount});
  data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
  creditSource='';
  saleDocumentType='Boleta';
@@ -207,7 +219,9 @@ function registerSale(form) {
  if (lines.some(l => !l.item || (l.item.product && l.qty > l.item.product.stock))) return 'Hay productos sin stock suficiente.';
  const createdAt = new Date().toISOString();
  const date = today(new Date(createdAt));
- const total = saleTotal();
+ const percent=Number(form.discount??0);
+ if(!discountPercent(percent))return 'Ingresa un descuento entre 0 y 100 %.';
+ const {discount,total}=checkoutTotals(saleTotal(),percent);
  const id = globalThis.crypto.randomUUID();
  for (const {item, qty} of lines) {
   if (item.product) item.product.stock -= qty;
@@ -215,9 +229,18 @@ function registerSale(form) {
    name: item.name, expires: dateOffset(date, item.days - 1), visits: item.visits
   });
  }
- data.sales.push({id, date, createdAt, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty, ...(item.product?{productCode:item.product.code}:{})}))});
+ let runningSubtotal=0;
+ const saleLines=lines.map(({item,qty})=>{
+  const previousDiscount=saleDiscountAmount(runningSubtotal,percent);
+  runningSubtotal+=item.price*qty;
+  return {name:item.name,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
+   ...(item.product?{productCode:item.product.code}:{})};
+ });
+ data.sales.push({id,date,createdAt,total,method:form.method,discountPercent:percent,discountAmount:discount,
+  documentType:saleDocumentTypes.includes(form.documentType)?form.documentType:'Boleta',customer:customer?.id,lines:saleLines});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
+ saleDiscount=0;
  saleCustomer = '';
  saleMethod = '';
  saleDocumentType = 'Boleta';
@@ -350,6 +373,15 @@ app.addEventListener('input', event => {
  if (event.target.id !== 'sale-search') return;
  saleQuery = event.target.value;
  app.querySelector('#sale-catalog').innerHTML = saleCatalog();
+});
+app.addEventListener('input',event=>{
+ const input=event.target;
+ if(input.form?.id!=='checkout'||input.name!=='discount'||!input.validity.valid)return;
+ saleDiscount=Number(input.value);
+ const totals=checkoutTotals(saleTotal(),saleDiscount);
+ for(const value of input.form.querySelectorAll('[data-checkout-total]')){
+  value.textContent=clp(totals[value.dataset.checkoutTotal]);
+ }
 });
 app.addEventListener('change', event => {
  if (event.target.form?.id !== 'checkout') return;

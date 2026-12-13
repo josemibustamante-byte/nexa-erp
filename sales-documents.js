@@ -3,7 +3,7 @@
 const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
 const saleTime=new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
-const historyFilters={from:'',to:'',type:'',query:'',recordedOnly:false};
+const historyFilters={from:'',to:'',type:'',query:'',method:'',recordedOnly:false};
 const documentDb=new Promise((resolve,reject)=>{
  const request=indexedDB.open('nexa-sale-documents',1);
  request.onupgradeneeded=()=>request.result.createObjectStore('documents',{keyPath:'saleId'});
@@ -24,12 +24,16 @@ documentDb.then(db=>{
  };
 }).catch(()=>{});
 
+function saleDiscountDetail(sale){
+ return sale.discountPercent>0?'Descuento: '+sale.discountPercent.toLocaleString('es-CL')+' % · '+clp(sale.discountAmount):'';
+}
+
 function salesHistoryRows(){
- const {from,to,type,query}=historyFilters;
+ const {from,to,type,query,method}=historyFilters;
  if(from&&to&&from>to)return '<tr><td colspan="6">La fecha inicial debe ser anterior o igual a la final.</td></tr>';
  const matches=[...data.sales].reverse().filter(sale=>{
   const documentType=saleDocumentFiles.get(sale.id)?.type??sale.documentType;
-  return (!historyFilters.recordedOnly||isRecordedSale(sale))&&(!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&
+  return (!historyFilters.recordedOnly||isRecordedSale(sale))&&(!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&(!method||method===sale.method)&&
    (!query||sale.lines.some(line=>normalizeSaleText(line.name).includes(normalizeSaleText(query))));
  }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
  return matches.map(sale=>{
@@ -37,19 +41,22 @@ function salesHistoryRows(){
   const id=esc(sale.id);
   const detail=sale.lines.map(line=>line.qty+' × '+line.name).join(', ');
   const type=file?.type??sale.documentType??'Sin clasificar';
-  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td>${td(detail)}${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
+  const discount=saleDiscountDetail(sale);
+  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td><td>${esc(detail)}${discount?`<br><small>${esc(discount)}</small>`:''}</td>${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
    <div class="row sale-document-actions"><button class="btn" data-document-view="${id}">Ver</button>
    <button class="btn" data-document-download="${id}">Descargar</button></div></td></tr>`;
  }).join('')||'<tr><td colspan="6">No encontramos ventas con esos filtros.</td></tr>';
 }
 
 function salesHistory(){
+ const methods=[...new Set([...paymentMethods,...data.sales.map(sale=>sale.method).filter(Boolean)])];
  return `<section class="card operation-section"><h2>Ventas registradas</h2>
   <form id="sales-history-filters" class="sales-history-filters">
    <label>Desde <input type="date" name="from" value="${esc(historyFilters.from)}"></label>
    <label>Hasta <input type="date" name="to" value="${esc(historyFilters.to)}"></label>
    <label>Tipo de documento <select name="type"><option value="">Todos</option>${saleDocumentTypes.map(type=>`<option ${type===historyFilters.type?'selected':''}>${type}</option>`).join('')}</select></label>
    <label>Buscar producto <input type="search" name="query" value="${esc(historyFilters.query)}" placeholder="Ej. Entrada diaria"></label>
+   <label>Forma de pago <select name="method"><option value="">Todas</option>${methods.map(method=>`<option ${method===historyFilters.method?'selected':''}>${esc(method)}</option>`).join('')}</select></label>
    <button type="button" class="btn" data-history-today>Hoy</button>
    <button type="reset" class="btn">Limpiar</button>
    ${historyFilters.recordedOnly?'<small>Sin registros de ejemplo</small>':''}
@@ -82,6 +89,8 @@ function receiptImage(sale,type,number){
   }
   return [...wrapped,row];
  });
+ const discount=saleDiscountDetail(sale);
+ if(discount)details.push(discount);
  canvas.height=360+details.length*32;
  context.fillStyle='#fff';
  context.fillRect(0,0,canvas.width,canvas.height);
@@ -143,7 +152,7 @@ app.addEventListener('reset',event=>{
  const wasRecordedOnly=historyFilters.recordedOnly;
  historyFilters.recordedOnly=false;
  if(wasRecordedOnly){
-  Object.assign(historyFilters,{from:'',to:'',type:'',query:''});
+  Object.assign(historyFilters,{from:'',to:'',type:'',query:'',method:''});
   render();
   return;
  }
