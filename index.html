@@ -151,7 +151,7 @@ function inventoryResults(){
  const pages=Math.max(1,Math.ceil(products.length/5));
  inventoryPage=Math.min(inventoryPage,pages);
  const start=(inventoryPage-1)*5;
- const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td>${clp(p.cost)}</td><td><strong>${clp(productSalePrice(p))}</strong><br>${inventoryMargin(p)}</td><td><div class="row"><button class="btn" data-price="${esc(p.code)}">Editar precio</button><button class="btn" data-move="${esc(p.code)}">Mover stock</button></div></td></tr>`).join('')||'<tr><td colspan="9">No hay productos que coincidan.</td></tr>';
+ const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock bajo':'En stock',p.stock===0||p.stock<p.min)}</td><td>${clp(p.cost)}</td><td><strong>${clp(productSalePrice(p))}</strong><br>${inventoryMargin(p)}</td><td><div class="row"><button class="btn" data-price="${esc(p.code)}">Editar precio</button><button class="btn" data-move="${esc(p.code)}">Ajustar stock</button></div></td></tr>`).join('')||'<tr><td colspan="9">No hay productos que coincidan.</td></tr>';
  const headers=[['Producto','name'],['Código','code'],['Categoría'],['Stock actual','stock'],['Stock mínimo','min'],['Estado'],['Costo unitario'],['Precio de venta'],['Acciones']];
  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de inventario"><table><thead><tr>${headers.map(([label,key])=>{
   const active=key&&key===inventorySort.key;
@@ -169,7 +169,7 @@ function stockMovementHistory(){
  </details>`;
 }
 function inventory(){
- return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Registrar movimiento</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
+ return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Ajuste de stock</button><button class="btn primary" data-open="product">+ Agregar producto</button></div>`)+
  `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario','','')}${metric('Con stock',data.products.filter(p=>inventoryStockState(p)==='available').length,'inventario','','available')}${metric('Stock bajo',data.products.filter(p=>inventoryStockState(p)==='low').length,'inventario','','low')}${metric('Sin stock',data.products.filter(p=>inventoryStockState(p)==='empty').length,'inventario','','empty')}${metric('Valor del inventario al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
  <section class="card inventory-table"><div class="row tools"><input id="search" type="search" aria-label="Buscar producto" placeholder="Buscar por nombre o código" value="${esc(query)}"><select id="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categories.map(c=>`<option ${c===category?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
@@ -280,9 +280,9 @@ function openEditor(kind,code=''){
   fields=`<p>${esc(product.name)} · Costo unitario ${clp(product.cost)}</p><input type="hidden" name="code" value="${esc(code)}">`+
    field('Precio de venta (CLP)','price','number','min="1" max="999999999" value="'+productSalePrice(product)+'"');
  }else if(kind==='stock'){
-  title='Registrar movimiento de stock';
-  fields=select('Producto','code',data.products.map(p=>`<option value="${esc(p.code)}" ${p.code===code?'selected':''}>${esc(p.name)}</option>`).join(''))+select('Tipo','type','<option value="in">Entrada</option><option value="out">Salida</option>')+field('Unidades','qty','number','min="1" max="999999"')+
-   '<label>Observación (opcional)<textarea name="note" rows="3" maxlength="300" placeholder="Ej. Corrección de una venta o reposición del proveedor"></textarea></label>';
+  title='Ajuste de stock';
+  fields=select('Producto','code',data.products.map(p=>`<option value="${esc(p.code)}" ${p.code===code?'selected':''}>${esc(p.name)}</option>`).join(''))+select('Ajuste','type','<option value="in">Entrada</option><option value="out">Salida</option>')+field('Unidades','qty','number','min="1" max="999999"')+
+   '<label>Observación (opcional)<textarea name="note" rows="3" maxlength="300" placeholder="Ej. Diferencia en el conteo físico o corrección de una venta"></textarea></label>';
  }else if(kind==='cash'){
   title='Registrar movimiento de caja';
   fields=field('Descripción','name','text','maxlength="100"')+select('Tipo','type','<option value="in">Ingreso</option><option value="out">Egreso</option>')+field('Monto (CLP)','amount','number','min="1" max="999999999"')+field('Fecha','date','date','value="'+today()+'"');
