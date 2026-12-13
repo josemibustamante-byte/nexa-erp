@@ -65,17 +65,35 @@ function stockKardex(){
   }
  }
  return `<details class="card stock-movement-history"><summary>Movimiento de stock (Kardex)</summary>
+ <div class="row kardex-search"><input type="search" id="kardex-query" aria-label="Buscar producto en Kardex" placeholder="Buscar producto por nombre o código" aria-controls="kardex-rows">
+ <button type="button" class="btn" data-kardex-clear>Mostrar todos</button></div>
  <p><small>Saldo final = entradas o compras − salidas o ventas + ajustes netos − mermas. Las entradas incluyen el stock inicial. En productos antiguos, el saldo inicial se reconstruye con el stock actual y los movimientos disponibles.</small></p>
- <div class="table-wrap" tabindex="0" role="region" aria-label="Kardex de inventario"><table>
+ <div class="table-wrap" tabindex="0" role="region" aria-label="Kardex de inventario"><table class="kardex-table">
  <thead><tr><th>Producto</th><th>Código del producto</th><th>Entradas o compras</th><th>Salidas o ventas</th><th>Ajustes</th><th>Mermas</th><th>Saldo final</th></tr></thead>
- <tbody>${[...byCode.values()].map(({product,purchases,sales,adjustments,waste})=>{
+ <tbody id="kardex-rows">${[...byCode.values()].map(({product,purchases,sales,adjustments,waste})=>{
   const opening=product.openingStock??(product.stock-purchases+sales-adjustments+waste);
   const entries=opening+purchases;
   const balance=entries-sales+adjustments-waste;
-  return `<tr>${td(product.name)}${td(product.code)}<td>${entries}<br><small>Inicial: ${opening} · Compras: ${purchases}</small></td>
+  return `<tr data-kardex-product="${esc(normalizeSaleText(product.name+' '+product.code))}">${td(product.name)}${td(product.code)}${td(entries)}
    ${td(sales)}${td(adjustments>0?'+'+adjustments:adjustments)}${td(waste)}<td><strong>${balance}</strong></td></tr>`;
- }).join('')||'<tr><td colspan="7">No hay productos registrados.</td></tr>'}</tbody></table></div></details>`;
+ }).join('')||'<tr><td colspan="7">No hay productos registrados.</td></tr>'}
+ <tr id="kardex-no-matches" hidden><td colspan="7">No hay productos que coincidan con la búsqueda.</td></tr></tbody></table></div></details>`;
 }
+
+app.addEventListener('input',event=>{
+ if(event.target.id!=='kardex-query')return;
+ const term=normalizeSaleText(event.target.value);
+ const rows=[...app.querySelectorAll('[data-kardex-product]')];
+ for(const row of rows)row.hidden=!row.dataset.kardexProduct.includes(term);
+ app.querySelector('#kardex-no-matches').hidden=!rows.length||rows.some(row=>!row.hidden);
+});
+app.addEventListener('click',event=>{
+ if(!event.target.closest('[data-kardex-clear]'))return;
+ const input=app.querySelector('#kardex-query');
+ input.value='';
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ input.focus();
+});
 
 function refreshGoodsLines(){
  goodsDialog.querySelector('tbody').innerHTML=goodsLines.map((line,index)=>`<tr>${td(line.quantity)}${td(line.product)}

@@ -457,3 +457,7 @@ form[data-kind="stock"] textarea {
  .goods-fields, .goods-line { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .goods-line label:first-child { grid-column: 1 / -1; }
 }
+
+.kardex-search { justify-content: center; margin-top: 12px; }
+.kardex-search input { width: min(100%, 340px); }
+.kardex-table th, .kardex-table td { text-align: center; }
