@@ -50,7 +50,6 @@ const initial={
 };
 const key='nexa-preview-v1';
 const demoProductCodes=new Set(initial.products.map(product=>product.code));
-const demoProductNames=new Set(initial.products.map(product=>product.name));
 const demoMovementKeys=new Set(initial.movements.map(move=>JSON.stringify([move.name,move.date,move.amount])));
 const demoTaskNames=new Set(initial.tasks.map(task=>task[0]));
 let data;
@@ -64,7 +63,6 @@ const sampleBars=[
 ];
 for(const [code,name,stock,cost] of sampleBars){
  demoProductCodes.add(code);
- demoProductNames.add(name);
  if(!data.products.some(product=>product.code===code))data.products.push({code,name,stock,cost,category:'Snacks',min:5});
 }
 
@@ -328,5 +326,5 @@ app.addEventListener('change',e=>{
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
 </script>
 <script src="sales-documents.js?v=nexa-ia-21"></script>
-<script src="nexa-ai.js?v=2"></script>
+<script src="nexa-ai.js?v=3"></script>
 <script src="operations.js?v=nexa-ia-21"></script></body></html>

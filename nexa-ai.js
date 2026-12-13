@@ -10,9 +10,8 @@ paths.microfono = micPath;
 
 // Read adapter for the current single-workspace, browser-local deployment.
 const isRecordedProduct = product => !demoProductCodes.has(product.code);
-const isRecordedSale = sale => !/^(sample|demo)-/.test(sale.id) && !/^(sample|demo)-/.test(sale.creditOf??'') &&
- !/^demo-/.test(sale.customer ?? '') &&
- !sale.lines.some(line => line.productCode ? demoProductCodes.has(line.productCode) : demoProductNames.has(line.name));
+// A sale registered at checkout remains a recorded sale even when it uses the starter catalog.
+const isRecordedSale = sale => !/^(sample|demo)-/.test(sale.id) && !/^(sample|demo)-/.test(sale.creditOf??'');
 
 function recordedCashMovements() {
  const sales = new Set(data.sales.filter(isRecordedSale).map(sale => sale.id));
