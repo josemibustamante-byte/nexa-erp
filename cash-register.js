@@ -141,11 +141,12 @@ function cashJournalPage(){
 function cashReportImage(kind,entry){
  const opening=kind==='apertura';
  const title=opening?'Apertura de caja':'Cierre de caja';
+ const difference=opening?0:entry.counted.Efectivo-entry.expected.Efectivo;
  const rows=[['Fecha',cashDate(entry.date)],['Hora',cashTime(entry)],['Responsable',entry.operator??'—'],
   ...(opening?[['Fondo inicial',clp(entry.total)]]:[
    ...(entry.opening==null?[]:[['Fondo inicial',clp(entry.opening)]]),
    ['Efectivo esperado',clp(entry.expected.Efectivo)],['Efectivo contado',clp(entry.counted.Efectivo)],
-   ['Resultado',cashDifference(entry.counted.Efectivo-entry.expected.Efectivo)]
+   ['Resultado',cashDifference(difference)]
   ])];
  const denominations=cashDenominations.filter(value=>entry.denominations?.[value]>0);
  const canvas=document.createElement('canvas');
@@ -160,7 +161,12 @@ function cashReportImage(kind,entry){
  rows.forEach(([label,value],index)=>{
   const y=138+index*37;
   ctx.textAlign='left';ctx.fillText(label,36,y);
+  const hasDifference=label==='Resultado'&&difference!==0;
+  ctx.fillStyle=hasDifference?'#a32735':'#10253b';
+  ctx.font=hasDifference?'bold 20px sans-serif':'20px sans-serif';
   ctx.textAlign='right';ctx.fillText(value,684,y,425);
+  ctx.fillStyle='#10253b';
+  ctx.font='20px sans-serif';
  });
  if(denominations.length){
   const y=151+rows.length*37;
