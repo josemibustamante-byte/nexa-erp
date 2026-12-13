@@ -83,18 +83,19 @@ const options = (values) => values.map(value => `<option>${esc(value)}</option>`
 const td = (value) => `<td>${esc(value)}</td>`;
 
 function salesPage() {
+ const section=cashSection();
+ if(section==='apertura')return cashOpeningPage();
+ if(section==='cierre')return cashClosingPage();
  const date = today();
  const expected = expectedPayments(date);
  const total = Object.values(expected).reduce((sum, value) => sum + value, 0);
  const checkout = closedToday()
   ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
-  : saleWorkspace();
+  : cashOpening(date)?saleWorkspace():`<div class="card"><h2>Nueva venta</h2><p>Registra el fondo inicial para empezar a vender.</p><a class="btn primary" href="#ventas/apertura">Abrir caja</a></div>`;
  return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.') +
   `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${checkout}
-  <details class="card operation-section"><summary>Cierre de caja</summary>
-  ${closedToday() ? '<p>El cierre de hoy ya está registrado.</p>' : `<form id="close-cash" class="operation-form">${Object.keys(expected).map((m, i) => field(`${m} recibido · esperado ${clp(expected[m])}`, 'count' + i, 'number', 'min="-999999999" max="999999999" value="' + expected[m] + '"')).join('')}<button class="btn primary">Guardar cierre</button></form>`}
-  <ul class="list">${[...data.closures].reverse().slice(0, 5).map(c => `<li><strong>${esc(c.date)}</strong> · Diferencia total ${clp(c.difference)}<small>${Object.keys(c.expected).map(m => ` ${m}: ${clp(c.counted[m] - c.expected[m])}`).join(' ·')}</small></li>`).join('')}</ul></details>
+  ${cashOpening(date)&&!closedToday()?cashDrawerMoves():''}
   ${salesHistory()}`;
 }
 
@@ -212,6 +213,7 @@ function registerCredit(form){
 
 function registerSale(form) {
  if (closedToday()) return 'La caja de hoy está cerrada.';
+ if (!cashOpening(today())) return 'Abre la caja antes de registrar una venta.';
  if(form.documentType==='Nota de crédito')return registerCredit(form);
  if (!cart.length || !paymentMethods.includes(form.method)) return 'Completa la venta.';
  const customer = data.customers.find(c => c.id === form.customer);
@@ -250,7 +252,7 @@ function registerSale(form) {
 
 function operationSubmit(event) {
  const id = event.target.id;
- if (!['checkout', 'close-cash', 'add-customer', 'add-task'].includes(id)) return;
+ if (!['checkout', 'add-customer', 'add-task'].includes(id)) return;
  event.preventDefault();
  const f = Object.fromEntries(new FormData(event.target));
  if (id === 'checkout') {
@@ -259,18 +261,6 @@ function operationSubmit(event) {
   message=f.documentType!=='Nota de crédito'&&saleTotal()!==displayedTotal
    ?'Cambió el precio de un artículo en otra pestaña. Revisa el total antes de confirmar.'
    :registerSale(f);
- }
- if (id === 'close-cash') {
-  if (closedToday()) message = 'Ya existe un cierre para hoy.';
-  else if (cart.length) message = 'Termina o vacía la venta pendiente antes de cerrar.';
-  else {
-   const date = today();
-   const expected = expectedPayments(date);
-   const counted = Object.fromEntries(Object.keys(expected).map((method, i) => [method, Number(f['count' + i])]));
-   const difference = Object.keys(expected).reduce((sum, m) => sum + counted[m] - expected[m], 0);
-   data.closures.push({date, expected, counted, difference});
-   message = 'Cierre registrado. Diferencia: ' + clp(difference) + '. ' + save();
-  }
  }
  if (id === 'add-customer' && f.name.trim()) {
   data.customers.push({id: globalThis.crypto.randomUUID(), name: f.name.trim(), passes: []});

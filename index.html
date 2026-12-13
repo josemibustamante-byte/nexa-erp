@@ -248,7 +248,7 @@ function finance(){
  <section class="card"><h2>Movimientos del mes</h2><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>
  ${movements.map(m=>`<tr><td>${esc(m.date.split('-').reverse().join('/'))}</td><td>${esc(m.name)}</td><td>${badge(m.amount>0?'Ingreso':'Egreso',m.amount<0)}</td><td><strong class="${m.amount<0?'finance-negative':'finance-positive'}">${clp(m.amount)}</strong></td></tr>`).join('')||'<tr><td colspan="4">Sin movimientos en este mes.</td></tr>'}</tbody></table></div></section></div>
  <div><section class="card"><div class="between"><h2>${icon('alertas')} Alertas ${badge(notices.length,notices.length>0)}</h2><a href="#alertas">Ver todas</a></div><div class="alert-stack">${notices.join('')||'<p class="muted">Sin alertas para este mes.</p>'}</div></section>
- <section class="card"><h2>${icon('asistente')} Asistente NEXA</h2><div class="insight"><strong>${financeLabel(selected)}</strong><p>${movements.length?`El flujo registrado es de ${clp(flow)} en ${movements.length} movimientos. ${flow<0?'Revisa los egresos con mayor impacto.':'Revisa el detalle antes de ajustar la meta.'}`:'Registra un movimiento para ver el resumen del mes.'}</p></div><button class="btn primary" data-ask="Muéstrame el flujo de caja">Consultar flujo reciente</button></section></div></div>`;
+ <section class="card"><h2>${icon('asistente')} Asistente NEXA</h2><div class="insight"><strong>${financeLabel(selected)}</strong><p>${movements.length?`El flujo registrado es de ${clp(flow)} en ${movements.length} movimientos. ${flow<0?'Revisa los egresos con mayor impacto.':'Revisa el detalle antes de ajustar la meta.'}`:'Registra un movimiento para ver el resumen del mes.'}</p></div><button class="btn primary" data-ask="Muéstrame el flujo de caja">Consultar flujo reciente</button></section></div></div>`+cashClosureHistory(selected);
 }
 function tasks(){
  const done=data.tasks.filter(t=>t[1]).length;
@@ -258,12 +258,13 @@ function alertPage(){
  return heading('Alertas','Revisa los avisos de operación de Cangre Boulder.')+`<section class="card alert-stack">${alerts().join('')}${operationalAlerts()}</section>`;
 }
 function render(){
- const selected=location.hash.slice(1);
+ const selected=cashSection()?'ventas':location.hash.slice(1);
  page=Object.hasOwn(modules,selected)?selected:'inicio';
  if(page==='ventas')refreshStoredWorkspace();
  document.body.dataset.page=page;
  document.querySelector('.top-alert').innerHTML=icon('alertas');
- document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('');
+ document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id&&!cashSection()?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`+
+  (id==='ventas'&&page==='ventas'?cashNavigation():'')).join('');
  app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,tareas:tasks,alertas:alertPage,asistente:nexaAssistantPage,...operations}[page]());
  scrollNexaChat(app);
 }
@@ -384,4 +385,5 @@ window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,
 <script src="sales-documents.js?v=ventas-28"></script>
 <script src="nexa-ai.js?v=9"></script>
 <script src="inventory-receipts.js?v=6"></script>
-<script src="operations.js?v=ventas-29"></script></body></html>
+<script src="cash-register.js?v=1"></script>
+<script src="operations.js?v=caja-30"></script></body></html>
