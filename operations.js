@@ -71,7 +71,7 @@ const expectedPayments = (date) => Object.fromEntries(settlementMethods(date).ma
  method, sumSaleTotals(data.sales.filter(s => s.date === date && s.method === method))
 ]));
 const saleTotal = () => cart.reduce((sum, line) => sum + sku(line.key).price * line.qty, 0);
-const discountPercent=value=>Number.isFinite(value)&&value>=0&&value<=100;
+const discountPercent=value=>Number.isInteger(value)&&value>=0&&value<=100;
 const saleDiscountAmount=(subtotal,percent)=>Math.round(subtotal*percent/100);
 function checkoutTotals(subtotal,percent){
  const discount=saleDiscountAmount(subtotal,percent);
@@ -160,7 +160,7 @@ function saleWorkspace() {
     <select name="customer"><option value="">Venta sin cliente</option>
     ${data.customers.map(c => `<option value="${esc(c.id)}" ${saleCustomer === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
    </label>
-   <label>Descuento (%) <input name="discount" type="number" min="0" max="100" step="0.01" value="${saleDiscount}"></label>`}
+   <label>Descuento (%) <input name="discount" type="number" min="0" max="100" step="1" value="${saleDiscount}"></label>`}
    <div class="pos-totals">
     ${isCredit?'':`<div class="between"><span>Subtotal</span><strong>${clp(subtotal)}</strong></div>
     <div class="between"><span>Descuento</span><strong data-checkout-total="discount">${clp(totals.discount)}</strong></div>`}
@@ -220,7 +220,7 @@ function registerSale(form) {
  const createdAt = new Date().toISOString();
  const date = today(new Date(createdAt));
  const percent=Number(form.discount??0);
- if(!discountPercent(percent))return 'Ingresa un descuento entre 0 y 100 %.';
+ if(!discountPercent(percent))return 'Ingresa un descuento entero entre 0 y 100 %.';
  const {discount,total}=checkoutTotals(saleTotal(),percent);
  const id = globalThis.crypto.randomUUID();
  for (const {item, qty} of lines) {
