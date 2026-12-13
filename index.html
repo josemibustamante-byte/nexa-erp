@@ -141,9 +141,13 @@ function home(){
 }
 let inventoryPage=1;
 let inventorySort={key:null,direction:1};
+function inventoryStockSelection(){
+ const products=inventoryRiskOnly?stockRisk(data.products.filter(isRecordedProduct)):data.products;
+ return inventoryStockFilter?products.filter(p=>inventoryStockState(p)===inventoryStockFilter):products;
+}
 function inventoryResults(){
  const term=normalizeSaleText(query);
- const products=(inventoryRiskOnly?stockRisk(data.products.filter(isRecordedProduct)):data.products).filter(p=>(!inventoryStockFilter||inventoryStockState(p)===inventoryStockFilter)&&(!category||p.category===category)&&[p.name,p.code].some(v=>normalizeSaleText(v).includes(term)));
+ const products=inventoryStockSelection().filter(p=>(!category||p.category===category)&&[p.name,p.code].some(v=>normalizeSaleText(v).includes(term)));
  if(inventorySort.key){
   const {key,direction}=inventorySort;
   products.sort((a,b)=>direction*(typeof a[key]==='number'?a[key]-b[key]:a[key].localeCompare(b[key],'es-CL',{numeric:true})));
@@ -170,8 +174,12 @@ function stockMovementHistory(){
  </details>`;
 }
 function inventory(){
+ const selected=inventoryStockSelection();
+ const valueAtCost=selected.reduce((sum,product)=>sum+product.stock*product.cost,0);
+ const scopeLabels={available:'Con stock',low:'Stock bajo',empty:'Sin stock'};
+ const scope=inventoryRiskOnly?'Por reponer':scopeLabels[inventoryStockFilter]??'Todos los productos';
  return heading('Inventario','Gestiona productos y movimientos de stock.',`<div class="row"><button class="btn primary" data-goods-open>Recibir productos</button><button class="btn" data-open="scan">Ingresar código</button><button class="btn" data-open="stock">Ajuste de stock</button><button class="btn primary" data-open="product">+ Crear producto</button></div>`)+
- `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario','','')}${metric('Con stock',data.products.filter(p=>inventoryStockState(p)==='available').length,'inventario','','available')}${metric('Stock bajo',data.products.filter(p=>inventoryStockState(p)==='low').length,'inventario','','low')}${metric('Sin stock',data.products.filter(p=>inventoryStockState(p)==='empty').length,'inventario','','empty')}${metric('Valor del inventario al costo',clp(data.products.reduce((s,p)=>s+p.stock*p.cost,0)),'finanzas')}</div>
+ `<div class="cards inventory-cards">${metric('Total productos',data.products.length,'inventario','','')}${metric('Con stock',data.products.filter(p=>inventoryStockState(p)==='available').length,'inventario','','available')}${metric('Stock bajo',data.products.filter(p=>inventoryStockState(p)==='low').length,'inventario','','low')}${metric('Sin stock',data.products.filter(p=>inventoryStockState(p)==='empty').length,'inventario','','empty')}${metric('Valor del inventario al costo',clp(valueAtCost),'finanzas',scope)}</div>
  <section class="card inventory-table"><div class="row tools"><input id="search" type="search" aria-label="Buscar producto" placeholder="Buscar por nombre o código" value="${esc(query)}"><select id="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categories.map(c=>`<option ${c===category?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  ${inventoryRiskOnly?'<p><button class="btn" data-clear-risk>Quitar filtro: reposición (sin ejemplos)</button></p>':''}
