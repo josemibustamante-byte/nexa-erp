@@ -285,7 +285,8 @@ function setNexaVoiceState(form,listening,message) {
 
 function stopNexaVoice(cancel=false) {
  if (!nexaVoice) return;
- const {recognition,form}=nexaVoice;
+ const {recognition,form,clearPause}=nexaVoice;
+ clearPause();
  if (cancel) {
   nexaVoice=null;
   recognition.abort();
@@ -305,10 +306,19 @@ function startNexaVoice(form) {
  const recognition=new SpeechInput();
  const input=form.elements.question;
  let transcribed=false;
+ let pauseTimer;
+ const clearPause=()=>clearTimeout(pauseTimer);
  recognition.lang='es-CL';
  recognition.interimResults=true;
+ recognition.continuous=true;
  const active=()=>nexaVoice?.recognition===recognition && form.isConnected;
  recognition.onstart=()=>{if(active())setNexaVoiceState(form,true,'Escuchando…')};
+ recognition.onspeechstart=clearPause;
+ recognition.onspeechend=()=>{
+  if (!active()) return;
+  clearPause();
+  pauseTimer=setTimeout(()=>{if(active())stopNexaVoice()},10000);
+ };
  recognition.onresult=event=>{
   if (!active()) return;
   const transcript=Array.from(event.results,result=>result[0].transcript).join(' ').trim();
@@ -319,6 +329,7 @@ function startNexaVoice(form) {
  };
  recognition.onerror=event=>{
   if (!active()) return;
+  clearPause();
   nexaVoice=null;
   const text={
    'not-allowed':'El navegador bloqueó el micrófono. Puedes habilitarlo en los permisos del sitio o escribir.',
@@ -334,11 +345,12 @@ function startNexaVoice(form) {
  };
  recognition.onend=()=>{
   if (!active()) return;
+  clearPause();
   nexaVoice=null;
   setNexaVoiceState(form,false,transcribed?'Revisa la transcripción y presiona Enviar.':'El dictado terminó sin transcripción. Vuelve a pulsar el micrófono o escribe tu consulta.');
  };
  try {
-  nexaVoice={recognition,form};
+  nexaVoice={recognition,form,clearPause};
   setNexaVoiceState(form,true,'Activando micrófono…');
   recognition.start();
  } catch {
