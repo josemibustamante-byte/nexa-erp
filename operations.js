@@ -65,8 +65,9 @@ const sku = (key) => {
 const closedToday = () => data.closures.some(c => c.date === today());
 const settlementMethods = date => data.sales.some(sale => sale.date===date && sale.method==='Tarjeta')
  ? [...paymentMethods,'Tarjeta'] : paymentMethods;
+const sumSaleTotals = sales => sales.reduce((sum, sale) => sum + sale.total, 0);
 const expectedPayments = (date) => Object.fromEntries(settlementMethods(date).map(method => [
- method, data.sales.filter(s => s.date === date && s.method === method).reduce((sum, s) => sum + s.total, 0)
+ method, sumSaleTotals(data.sales.filter(s => s.date === date && s.method === method))
 ]));
 const saleTotal = () => cart.reduce((sum, line) => sum + sku(line.key).price * line.qty, 0);
 const options = (values) => values.map(value => `<option>${esc(value)}</option>`).join('');
@@ -214,7 +215,7 @@ function registerSale(form) {
    name: item.name, expires: dateOffset(date, item.days - 1), visits: item.visits
   });
  }
- data.sales.push({id, date, createdAt, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty}))});
+ data.sales.push({id, date, createdAt, total, method: form.method, documentType: saleDocumentTypes.includes(form.documentType) ? form.documentType : 'Boleta', customer: customer?.id, lines: lines.map(({item, qty}) => ({name: item.name, price: item.price, qty, ...(item.product?{productCode:item.product.code}:{})}))});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
  saleCustomer = '';
@@ -315,22 +316,6 @@ function operationalTasks() {
  ${field('Tarea', 'name', 'text', 'maxlength="80"')}${select('Responsable', 'assignee', options(team))}
  ${select('Turno', 'shift', options(shiftNames))}${field('Hora', 'time', 'time')}
  <button class="btn primary">Asignar tarea</button></form></section>`;
-}
-
-function cashExplanation(question) {
- const end = today();
- const start = dateOffset(end, -6);
- const priorStart = dateOffset(start, -7);
- const current = data.movements.filter(m => m.date >= start && m.date <= end);
- const previous = data.movements.filter(m => m.date >= priorStart && m.date < start);
- const sum = list => list.reduce((total, m) => total + m.amount, 0);
- const cumulative = income() - expenses();
- if (!current.length && !previous.length) return `Flujo histórico registrado: ${clp(cumulative)}. No hay movimientos en las últimas dos semanas para identificar una variación.`;
- const difference = sum(current) - sum(previous);
- const relevant = /baj|diferenc|cambi|compar/.test(question)
-  ? [...current, ...previous].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 5)
-  : [...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
- return `Flujo de los últimos 7 días: ${clp(sum(current))}. Período anterior: ${clp(sum(previous))}. Variación: ${clp(difference)}.\nMovimientos registrados:\n${relevant.map(m => `• ${m.date} · ${m.name} · ${clp(m.amount)}`).join('\n')}`;
 }
 
 app.addEventListener('keydown',event=>{

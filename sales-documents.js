@@ -3,7 +3,7 @@
 const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
 const saleTime=new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
-const historyFilters={from:'',to:'',type:'',query:''};
+const historyFilters={from:'',to:'',type:'',query:'',recordedOnly:false};
 const documentDb=new Promise((resolve,reject)=>{
  const request=indexedDB.open('nexa-sale-documents',1);
  request.onupgradeneeded=()=>request.result.createObjectStore('documents',{keyPath:'saleId'});
@@ -29,7 +29,7 @@ function salesHistoryRows(){
  if(from&&to&&from>to)return '<tr><td colspan="6">La fecha inicial debe ser anterior o igual a la final.</td></tr>';
  const matches=[...data.sales].reverse().filter(sale=>{
   const documentType=saleDocumentFiles.get(sale.id)?.type??sale.documentType;
-  return (!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&
+  return (!historyFilters.recordedOnly||isRecordedSale(sale))&&(!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&
    (!query||sale.lines.some(line=>normalizeSaleText(line.name).includes(normalizeSaleText(query))));
  }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
  return matches.map(sale=>{
@@ -52,6 +52,7 @@ function salesHistory(){
    <label>Buscar producto <input type="search" name="query" value="${esc(historyFilters.query)}" placeholder="Ej. Entrada diaria"></label>
    <button type="button" class="btn" data-history-today>Hoy</button>
    <button type="reset" class="btn">Limpiar</button>
+   ${historyFilters.recordedOnly?'<small>Sin registros de ejemplo</small>':''}
   </form>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas registradas"><table><thead><tr><th>Fecha y hora</th><th>Detalle</th><th>Medio de pago</th><th>Total</th><th>Tipo de documento</th><th>Respaldo</th></tr></thead>
   <tbody id="sales-history-results">${salesHistoryRows()}</tbody></table></div>
@@ -139,6 +140,13 @@ app.addEventListener('input',event=>{
 app.addEventListener('reset',event=>{
  if(event.target.id!=='sales-history-filters')return;
  event.preventDefault();
+ const wasRecordedOnly=historyFilters.recordedOnly;
+ historyFilters.recordedOnly=false;
+ if(wasRecordedOnly){
+  Object.assign(historyFilters,{from:'',to:'',type:'',query:''});
+  render();
+  return;
+ }
  for(const input of event.target.elements){
   if(!input.name)continue;
   input.value='';
