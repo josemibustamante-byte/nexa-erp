@@ -28,15 +28,25 @@ function inventoryMovementRecords(){
 }
 
 function goodsReceiptHistory(){
- const movements=inventoryMovementRecords();
+ const movements=inventoryMovementRecords().filter(move=>move.purchase);
  return `<details class="card stock-movement-history"><summary>Historial de recepciones</summary>
  ${movements.length?`<div class="table-wrap" tabindex="0" role="region" aria-label="Historial de recepciones"><table>
  <thead><tr><th>Fecha</th><th>Producto</th><th>Proveedor</th><th>Tipo</th><th>Unidades</th><th>Factura</th><th>Monto</th></tr></thead>
  <tbody>${movements.map(move=>`<tr>${td(move.date.split('-').reverse().join('/'))}<td>${esc(move.product)}
   ${move.note?`<br><small class="stock-movement-note">${esc(move.note)}</small>`:''}</td>${td(move.supplier||'—')}
-  ${td(move.purchase?'Entrada por recepción':stockAdjustmentLabels[move.type]??'—')}${td(move.quantity)}
+  ${td('Entrada por recepción')}${td(move.quantity)}
   ${td(move.document||'—')}${td(move.amount==null?'—':clp(move.amount))}</tr>`).join('')}</tbody></table></div>`:
- '<p>Aún no hay recepciones ni ajustes registrados.</p>'}</details>`;
+ '<p>Aún no hay recepciones registradas.</p>'}</details>`;
+}
+
+function stockAdjustmentHistory(){
+ const adjustments=inventoryMovementRecords().filter(move=>!move.purchase);
+ return `<details class="card stock-movement-history"><summary>Historial de ajustes de stock</summary>
+ ${adjustments.length?`<div class="table-wrap" tabindex="0" role="region" aria-label="Historial de ajustes de stock"><table>
+ <thead><tr><th>Fecha</th><th>Producto</th><th>Ajuste</th><th>Unidades</th><th>Observación</th></tr></thead>
+ <tbody>${adjustments.map(move=>`<tr>${td(move.date.split('-').reverse().join('/'))}${td(move.product)}
+  ${td(stockAdjustmentLabels[move.type]??'—')}${td(move.quantity)}<td class="stock-movement-note">${esc(move.note||'—')}</td></tr>`).join('')}</tbody>
+ </table></div>`:'<p>Aún no hay ajustes de stock registrados.</p>'}</details>`;
 }
 
 function stockKardex(){

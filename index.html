@@ -176,7 +176,7 @@ function inventory(){
  <div class="row category-filters">${['',...categories].map(c=>`<button class="btn ${c===category?'selected':''}" data-category="${c}" aria-pressed="${c===category}">${c||'Todos'} (${data.products.filter(p=>!c||p.category===c).length})</button>`).join('')}</div>
  ${inventoryRiskOnly?'<p><button class="btn" data-clear-risk>Quitar filtro: reposición (sin ejemplos)</button></p>':''}
  <p><small>Margen referencial sobre el precio de venta. Compara costos y precios con el mismo tratamiento de IVA.</small></p>
- <div id="inventory-results">${inventoryResults()}</div></section>`+goodsReceiptHistory()+stockKardex();
+ <div id="inventory-results">${inventoryResults()}</div></section>`+goodsReceiptHistory()+stockAdjustmentHistory()+stockKardex();
 }
 let financeMonth='';
 let financeSpan=6;
@@ -383,5 +383,5 @@ window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,
 </script>
 <script src="sales-documents.js?v=nexa-ia-21"></script>
 <script src="nexa-ai.js?v=8"></script>
-<script src="inventory-receipts.js?v=5"></script>
+<script src="inventory-receipts.js?v=6"></script>
 <script src="operations.js?v=ventas-23"></script></body></html>
