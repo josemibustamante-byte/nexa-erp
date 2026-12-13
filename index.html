@@ -263,8 +263,7 @@ function render(){
  if(page==='ventas')refreshStoredWorkspace();
  document.body.dataset.page=page;
  document.querySelector('.top-alert').innerHTML=icon('alertas');
- document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id&&!cashSection()?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`+
-  (id==='ventas'&&page==='ventas'?cashNavigation():'')).join('');
+ document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('');
  app.innerHTML=`<div class="notice" id="notice" role="status">${esc(message)}</div>`+({inicio:home,inventario:inventory,finanzas:finance,tareas:tasks,alertas:alertPage,asistente:nexaAssistantPage,...operations}[page]());
  scrollNexaChat(app);
 }
@@ -380,10 +379,10 @@ app.addEventListener('change',e=>{
   data.tasks[index][1]=e.target.checked;message=save();render();app.querySelector(`[data-task="${index}"]`).focus();
  }
 });
-window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0);scrollCashSection()});
 </script>
 <script src="sales-documents.js?v=ventas-28"></script>
 <script src="nexa-ai.js?v=9"></script>
 <script src="inventory-receipts.js?v=6"></script>
-<script src="cash-register.js?v=1"></script>
-<script src="operations.js?v=caja-30"></script></body></html>
+<script src="cash-register.js?v=2"></script>
+<script src="operations.js?v=caja-31"></script></body></html>

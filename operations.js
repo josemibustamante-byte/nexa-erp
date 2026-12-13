@@ -84,18 +84,18 @@ const td = (value) => `<td>${esc(value)}</td>`;
 
 function salesPage() {
  const section=cashSection();
- if(section==='apertura')return cashOpeningPage();
- if(section==='cierre')return cashClosingPage();
+ if(section==='historial')return cashJournalPage();
  const date = today();
  const expected = expectedPayments(date);
  const total = Object.values(expected).reduce((sum, value) => sum + value, 0);
  const checkout = closedToday()
   ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
-  : cashOpening(date)?saleWorkspace():`<div class="card"><h2>Nueva venta</h2><p>Registra el fondo inicial para empezar a vender.</p><a class="btn primary" href="#ventas/apertura">Abrir caja</a></div>`;
- return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.') +
+  : cashOpening(date)?saleWorkspace():`<div class="card"><h2>Nueva venta</h2><p>Registra el fondo inicial para empezar a vender.</p><button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button></div>`;
+ return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.', '<a class="btn" href="#ventas/historial">Historial de caja</a>') +
   `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
+  ${cashOpeningPanel()}
   ${checkout}
-  ${cashOpening(date)&&!closedToday()?cashDrawerMoves():''}
+  ${cashClosingPanel()}
   ${salesHistory()}`;
 }
 
@@ -475,3 +475,4 @@ app.addEventListener('click', event => {
 });
 
 render();
+scrollCashSection();
