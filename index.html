@@ -254,6 +254,7 @@ function alertPage(){
 function render(){
  const selected=location.hash.slice(1);
  page=Object.hasOwn(modules,selected)?selected:'inicio';
+ if(page==='ventas')refreshStoredWorkspace();
  document.body.dataset.page=page;
  document.querySelector('.top-alert').innerHTML=icon('alertas');
  document.querySelector('#nav').innerHTML=Object.entries(modules).map(([id,label])=>`<a href="#${id}" ${page===id?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('');
@@ -368,4 +369,4 @@ window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,
 <script src="sales-documents.js?v=nexa-ia-21"></script>
 <script src="nexa-ai.js?v=7"></script>
 <script src="inventory-receipts.js?v=1"></script>
-<script src="operations.js?v=recepcion-stock-22"></script></body></html>
+<script src="operations.js?v=ventas-23"></script></body></html>

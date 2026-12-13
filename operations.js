@@ -230,7 +230,13 @@ function operationSubmit(event) {
  if (!['checkout', 'close-cash', 'add-customer', 'add-task'].includes(id)) return;
  event.preventDefault();
  const f = Object.fromEntries(new FormData(event.target));
- if (id === 'checkout') message = registerSale(f);
+ if (id === 'checkout') {
+  const displayedTotal=saleTotal();
+  refreshStoredWorkspace();
+  message=f.documentType!=='Nota de crédito'&&saleTotal()!==displayedTotal
+   ?'Cambió el precio de un artículo en otra pestaña. Revisa el total antes de confirmar.'
+   :registerSale(f);
+ }
  if (id === 'close-cash') {
   if (closedToday()) message = 'Ya existe un cierre para hoy.';
   else if (cart.length) message = 'Termina o vacía la venta pendiente antes de cerrar.';
