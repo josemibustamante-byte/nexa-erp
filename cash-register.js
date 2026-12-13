@@ -31,19 +31,20 @@ function cashCounter(label){
 const cashDate=date=>date.split('-').reverse().join('/');
 const cashTime=entry=>entry?.createdAt?saleTime.format(new Date(entry.createdAt)):'—';
 
+function cashReportButton(kind,date){
+ return `<button type="button" class="btn" data-cash-report="${kind}" data-cash-date="${esc(date)}">Ver comprobante</button>`;
+}
+
 function cashOpeningPanel(){
  const date=today(),opening=cashOpening(date);
- const isOpen=cashSection()==='apertura'||app.querySelector('#cash-opening')?.open;
- const state=opening?`<span class="cash-panel-meta">${cashDate(date)} · ${cashTime(opening)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</span>`:'';
- return `<details id="cash-opening" class="card cash-panel" ${isOpen?'open':''}><summary><strong>Apertura de caja</strong>${state}</summary>
-  ${opening?`<dl class="cash-opening-data"><div><dt>Fecha</dt><dd>${cashDate(date)}</dd></div>
-   <div><dt>Hora</dt><dd>${cashTime(opening)}</dd></div><div><dt>Responsable</dt><dd>${esc(opening.operator)}</dd></div>
-   <div><dt>Fondo inicial</dt><dd>${clp(opening.total)}</dd></div></dl>`:
-   closedToday()?'<p>La caja de hoy ya está cerrada.</p>':
-   `<form id="open-cash" class="operation-form"><p><strong>Fecha:</strong> ${cashDate(date)}. La hora se registra al guardar.</p>
-    <label>Responsable<input name="operator" maxlength="80" required autocomplete="name"></label>
-    ${cashCounter('Fondo inicial')}<div><button class="btn primary">Guardar apertura</button></div></form>`}
- </details>`;
+ return `<section id="cash-opening" class="card cash-panel"><div class="between cash-panel-heading">
+ <div><h2>Apertura de caja</h2>
+ ${opening?`<p>${cashDate(date)} · ${cashTime(opening)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</p>`:
+  `<p>${cashDate(date)} · ${closedToday()?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
+ <div class="row">
+  ${opening?cashReportButton('apertura',date):closedToday()?'':'<button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button>'}
+  <a class="btn" href="#ventas/historial">Historial de aperturas y cierres</a>
+ </div></div></section>`;
 }
 
 function cashClosingTotals(date){
@@ -54,7 +55,7 @@ function cashClosingTotals(date){
  const withdrawals=moves.reduce((sum,move)=>sum+Math.max(0,-move.amount),0);
  const cashSales=expected.Efectivo;
  expected.Efectivo=opening+cashSales+deposits-withdrawals;
- return {opening,cashSales,deposits,withdrawals,expected};
+ return {opening,expected};
 }
 
 function cashDifference(amount){
@@ -63,41 +64,31 @@ function cashDifference(amount){
 
 function cashClosingPanel(){
  const date=today(),closure=data.closures.find(entry=>entry.date===date);
- const isOpen=cashSection()==='cierre'||app.querySelector('#cash-closing')?.open;
- const title=`<details id="cash-closing" class="card operation-section cash-panel" ${isOpen?'open':''}><summary><strong>Cierre de caja</strong>
-  ${closure?`<span class="cash-panel-meta">Cerrada · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}</span>`:''}</summary>`;
- if(closure)return title+cashClosureDetails(closure,true)+'</details>';
- if(!cashOpening(date))return title+'<p>Primero registra la apertura de caja.</p><a class="btn" href="#ventas/apertura">Ir a Apertura</a></details>';
- const {opening,cashSales,deposits,withdrawals,expected}=cashClosingTotals(date);
- return title+cashDrawerMoves()+`<div class="cards cash-summary">
-  ${metric('Fondo inicial',clp(opening),'finanzas')}${metric('Ventas netas en efectivo',clp(cashSales),'ventas')}
-  ${metric('Ingresos al cajón',clp(deposits),'finanzas')}${metric('Retiros del cajón',clp(withdrawals),'finanzas')}
-  ${metric('Efectivo esperado',clp(expected.Efectivo),'finanzas')}</div>
-  <form id="close-cash" class="operation-form" data-expected-cash="${expected.Efectivo}">
-   <label>Responsable<input name="operator" maxlength="80" required autocomplete="name"></label>
-   ${cashCounter('Efectivo contado')}
-   <p data-cash-difference role="status">${cashDifference(-expected.Efectivo)}</p>
-   <h2>Conciliar otros medios de pago</h2>
-   <div class="table-wrap" tabindex="0" role="region" aria-label="Pagos electrónicos"><table class="cash-counter">
-    <thead><tr><th>Forma de pago</th><th>Esperado</th><th>Confirmado</th><th>Diferencia</th></tr></thead>
-    <tbody>${Object.entries(expected).filter(([method])=>method!=='Efectivo').map(([method,amount])=>`<tr>${td(method)}${td(clp(amount))}
-     <td><input type="number" min="-999999999" max="999999999" step="1" name="payment-${esc(method)}" aria-label="Monto confirmado en ${esc(method)}" data-payment-expected="${amount}" required ${amount===0?'value="0"':''}></td>
-     <td data-payment-difference>—</td></tr>`).join('')}</tbody>
-   </table></div>
-   <div><button class="btn primary">Guardar cierre</button></div>
-  </form></details>`;
+ return `<section id="cash-closing" class="card operation-section cash-panel"><div class="between cash-panel-heading">
+ <div><h2>Cierre de caja</h2><p>${closure?`Cerrada · ${cashTime(closure)}${closure.operator?' · '+esc(closure.operator):''} · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}`:
+  cashOpening(date)?'Cuenta el efectivo para cerrar la caja.':'Disponible después de abrir la caja.'}</p></div>
+ ${closure?cashReportButton('cierre',date):`<button type="button" class="btn primary" data-close-cash-panel ${cashOpening(date)?'':'disabled'}>Cerrar caja</button>`}
+ </div></section>`;
 }
 
-function cashDrawerMoves(){
- const movements=cashMoves(today());
- return `<details id="cash-drawer-moves" class="card operation-section" ${app.querySelector('#cash-drawer-moves')?.open?'open':''}><summary>Ingresos y retiros de efectivo</summary>
-  <form id="move-cash" class="row operation-form">
-   ${select('Movimiento','type','<option value="in">Ingreso al cajón</option><option value="out">Retiro del cajón</option>')}
-   ${field('Monto (CLP)','amount','number','min="1" max="999999999" step="1"')}
-   ${field('Motivo','reason','text','maxlength="120"')}<button class="btn primary">Registrar movimiento</button>
-  </form>
-  <ul class="list">${movements.map(move=>`<li class="between"><span>${esc(move.reason)}</span><strong>${clp(move.amount)}</strong></li>`).join('')}</ul>
- </details>`;
+function openCashCounter(kind){
+ const opening=kind==='apertura';
+ const dialog=document.querySelector('#cash-count-dialog');
+ const date=today();
+ const alreadyClosed=closedToday();
+ if(alreadyClosed||Boolean(cashOpening(date))===opening)return;
+ const expected=opening?0:cashClosingTotals(date).expected.Efectivo;
+ dialog.innerHTML=`<header class="between"><h2>${opening?'Apertura':'Cierre'} de caja</h2><button type="button" class="btn" data-cash-dismiss>Cancelar</button></header>
+  <form id="${opening?'open-cash':'close-cash'}" class="operation-form" data-expected-cash="${expected}">
+   <p>${cashDate(date)}. La hora se registra al guardar.</p>
+   <label>Responsable<input name="operator" maxlength="80" required autocomplete="name"></label>
+   ${cashCounter(opening?'Fondo inicial':'Efectivo contado')}
+   ${opening?'':`<p>Efectivo esperado: <strong data-cash-expected>${clp(expected)}</strong> · <span data-cash-difference role="status">${cashDifference(-expected)}</span></p>`}
+   <p data-cash-form-message role="alert"></p>
+   <div><button class="btn primary">${opening?'Guardar apertura':'Guardar cierre'}</button></div>
+  </form>`;
+ if(!dialog.open)dialog.showModal();
+ dialog.querySelector('[name=operator]').focus();
 }
 
 function cashClosureDetails(closure,open=false){
@@ -105,6 +96,7 @@ function cashClosureDetails(closure,open=false){
   ${cashDate(closure.date)}${closure.operator?' · '+esc(closure.operator):''}
   · Diferencia en efectivo: ${clp(closure.counted.Efectivo-closure.expected.Efectivo)}</summary>
   ${closure.createdAt?`<p>Hora del cierre: ${cashTime(closure)} · Fondo inicial: ${clp(closure.opening)}</p>`:''}
+  <p>${cashReportButton('cierre',closure.date)}</p>
   <div class="table-wrap"><table><thead><tr><th>Forma de pago</th><th>Esperado</th><th>Contado o confirmado</th><th>Diferencia</th></tr></thead>
   <tbody>${Object.entries(closure.expected).map(([method,amount])=>`<tr>${td(method)}${td(clp(amount))}${td(clp(closure.counted[method]))}${td(clp(closure.counted[method]-amount))}</tr>`).join('')}</tbody></table></div>
  </details>`;
@@ -116,21 +108,96 @@ function cashClosureHistory(month){
  ${closures.map(closure=>cashClosureDetails(closure)).join('')||'<p>Aún no hay cierres registrados para este mes.</p>'}</section>`;
 }
 
+const cashJournalExamples=[
+ {date:'2026-12-10',opening:{date:'2026-12-10',createdAt:'2026-12-10T13:00:00Z',operator:'Camila (ejemplo)',total:50000},
+  closure:{date:'2026-12-10',createdAt:'2026-12-10T23:00:00Z',operator:'Diego (ejemplo)',opening:50000,expected:{Efectivo:116000},counted:{Efectivo:116000}}},
+ {date:'2026-12-09',opening:{date:'2026-12-09',createdAt:'2026-12-09T13:15:00Z',operator:'Diego (ejemplo)',total:40000},
+  closure:{date:'2026-12-09',createdAt:'2026-12-09T23:10:00Z',operator:'Camila (ejemplo)',opening:40000,expected:{Efectivo:87500},counted:{Efectivo:87000}}}
+];
+
+function cashJournalTable(rows,examples=false){
+ return `<div class="table-wrap" tabindex="0" role="region" aria-label="${examples?'Ejemplos ficticios':'Historial de aperturas y cierres'}"><table>
+  <thead><tr><th>Fecha</th><th>Abrió</th><th>Hora de apertura</th><th>Fondo inicial</th><th>Cerró</th><th>Hora de cierre</th><th>Efectivo contado</th><th>Diferencia en efectivo</th>${examples?'':'<th>Comprobantes</th>'}</tr></thead>
+  <tbody>${rows.map(({date,opening,closure})=>`<tr>${td(cashDate(date))}${td(opening?.operator??'—')}${td(cashTime(opening))}
+   ${td(opening?clp(opening.total):'—')}${td(closure?.operator??(closure?'—':'Sin cierre'))}${td(cashTime(closure))}
+   ${td(closure?clp(closure.counted.Efectivo):'—')}${td(closure?clp(closure.counted.Efectivo-closure.expected.Efectivo):'—')}
+   ${examples?'':`<td><div class="row">${opening?`<button type="button" class="btn" data-cash-report="apertura" data-cash-date="${esc(date)}">Apertura</button>`:''}
+   ${closure?`<button type="button" class="btn" data-cash-report="cierre" data-cash-date="${esc(date)}">Cierre</button>`:''}</div></td>`}</tr>`).join('')||
+   '<tr><td colspan="9">Aún no hay aperturas ni cierres registrados.</td></tr>'}</tbody></table></div>`;
+}
+
 function cashJournalPage(){
  const openings=new Map((data.cashOpenings??[]).map(entry=>[entry.date,entry]));
  const closures=new Map(data.closures.map(entry=>[entry.date,entry]));
  const dates=[...new Set([...openings.keys(),...closures.keys()])].sort().reverse();
- return heading('Historial de caja','Revisa las aperturas y cierres registrados.', '<a class="btn" href="#ventas">Volver a Ventas</a>')+
+ const rows=dates.map(date=>({date,opening:openings.get(date),closure:closures.get(date)}));
+ return heading('Historial de aperturas y cierres','Revisa las jornadas registradas y descarga sus comprobantes.', '<a class="btn" href="#ventas">Volver a Ventas</a>')+
   `<section class="card"><div class="row cash-journal-counts"><strong>Aperturas: ${openings.size}</strong><strong>Cierres: ${closures.size}</strong></div>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Historial de aperturas y cierres"><table>
-   <thead><tr><th>Fecha</th><th>Abrió</th><th>Hora de apertura</th><th>Fondo inicial</th><th>Cerró</th><th>Hora de cierre</th><th>Efectivo contado</th><th>Diferencia en efectivo</th></tr></thead>
-   <tbody>${dates.map(date=>{
-    const opening=openings.get(date),closure=closures.get(date);
-    return `<tr>${td(cashDate(date))}${td(opening?.operator??'—')}${td(cashTime(opening))}
-     ${td(opening?clp(opening.total):'—')}${td(closure?.operator??(closure?'—':'Sin cierre'))}${td(cashTime(closure))}
-     ${td(closure?clp(closure.counted.Efectivo):'—')}${td(closure?clp(closure.counted.Efectivo-closure.expected.Efectivo):'—')}</tr>`;
-   }).join('')||'<tr><td colspan="8">Aún no hay aperturas ni cierres registrados.</td></tr>'}</tbody></table></div></section>
-   ${closures.size?`<section class="card operation-section"><h2>Detalle de cierres</h2>${dates.filter(date=>closures.has(date)).map(date=>cashClosureDetails(closures.get(date))).join('')}</section>`:''}`;
+  ${cashJournalTable(rows)}</section>
+  <details class="card operation-section" ${rows.length?'':'open'}><summary>Ejemplos ficticios</summary>
+  <p>Datos de demostración para ver el formato del historial.</p>${cashJournalTable(cashJournalExamples,true)}</details>`;
+}
+
+function cashReportImage(kind,entry){
+ const opening=kind==='apertura';
+ const title=opening?'Apertura de caja':'Cierre de caja';
+ const rows=[['Fecha',cashDate(entry.date)],['Hora',cashTime(entry)],['Responsable',entry.operator??'—'],
+  ...(opening?[['Fondo inicial',clp(entry.total)]]:[
+   ...(entry.opening==null?[]:[['Fondo inicial',clp(entry.opening)]]),
+   ['Efectivo esperado',clp(entry.expected.Efectivo)],['Efectivo contado',clp(entry.counted.Efectivo)],
+   ['Resultado',cashDifference(entry.counted.Efectivo-entry.expected.Efectivo)]
+  ])];
+ const denominations=cashDenominations.filter(value=>entry.denominations?.[value]>0);
+ const canvas=document.createElement('canvas');
+ canvas.width=720;
+ canvas.height=170+rows.length*37+(denominations.length?45+denominations.length*28:0);
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#087b76';ctx.fillRect(0,0,canvas.width,10);
+ ctx.fillStyle='#10253b';ctx.font='bold 32px sans-serif';ctx.fillText('NEXA · Cangre Boulder',36,56);
+ ctx.font='bold 25px sans-serif';ctx.fillText(title,36,94);
+ ctx.font='20px sans-serif';
+ rows.forEach(([label,value],index)=>{
+  const y=138+index*37;
+  ctx.textAlign='left';ctx.fillText(label,36,y);
+  ctx.textAlign='right';ctx.fillText(value,684,y,425);
+ });
+ if(denominations.length){
+  const y=151+rows.length*37;
+  ctx.textAlign='left';ctx.font='bold 17px sans-serif';ctx.fillText('Detalle del conteo',36,y);
+  ctx.font='17px sans-serif';
+  denominations.forEach((value,index)=>ctx.fillText(entry.denominations[value]+' × '+clp(value)+' = '+clp(value*entry.denominations[value]),36,y+28+index*28));
+ }
+ return {title,canvas};
+}
+
+function showCashReport(kind,entry){
+ const {title,canvas}=cashReportImage(kind,entry);
+ const dialog=document.querySelector('#cash-report-dialog');
+ const url=canvas.toDataURL('image/png');
+ dialog.innerHTML=`<header class="between"><h2>${title}</h2><button type="button" class="btn" data-cash-dismiss>Cerrar</button></header>
+  <img src="${url}" alt="Comprobante de ${kind} de ${cashDate(entry.date)}. Responsable: ${esc(entry.operator??'—')}">
+  <div class="row"><a class="btn primary" href="${url}" download="${kind}-caja-${entry.date}.png">Descargar comprobante</a></div>`;
+ if(navigator.share&&navigator.canShare){
+  const actions=dialog.querySelector('.row');
+  canvas.toBlob(blob=>{
+   if(!blob||!actions.isConnected)return;
+   const file=new File([blob],`${kind}-caja-${entry.date}.png`,{type:'image/png'});
+   const payload={title,files:[file]};
+   if(!navigator.canShare(payload))return;
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='btn';
+   button.textContent='Compartir';
+   button.addEventListener('click',async()=>{
+    try{await navigator.share(payload)}catch(error){
+     if(error.name!=='AbortError')button.textContent='Usa Descargar comprobante';
+    }
+   });
+   actions.append(button);
+  },'image/png');
+ }
+ if(!dialog.open)dialog.showModal();
 }
 
 function scrollCashSection(){
@@ -138,66 +205,63 @@ function scrollCashSection(){
  if(id)document.getElementById(id)?.scrollIntoView({block:'start'});
 }
 
-app.addEventListener('input',event=>{
+document.addEventListener('input',event=>{
  const input=event.target,form=input.form;
- if(!form||!['open-cash','close-cash'].includes(form.id))return;
- if(input.name.startsWith('denom-')){
-  const {denominations,total}=cashCount(form);
-  const value=Number(input.name.slice(6));
-  form.querySelector('[data-cash-subtotal="'+value+'"]').textContent=clp(value*denominations[value]);
-  form.querySelector('[data-cash-count]').textContent=clp(total);
-  if(form.id==='close-cash')form.querySelector('[data-cash-difference]').textContent=cashDifference(total-Number(form.dataset.expectedCash));
- }
- if(input.name.startsWith('payment-')){
-  input.closest('tr').querySelector('[data-payment-difference]').textContent=input.value===''?'—':clp(Number(input.value)-Number(input.dataset.paymentExpected));
- }
+ if(!form||!['open-cash','close-cash'].includes(form.id)||!input.name.startsWith('denom-'))return;
+ const {denominations,total}=cashCount(form);
+ const value=Number(input.name.slice(6));
+ form.querySelector('[data-cash-subtotal="'+value+'"]').textContent=clp(value*denominations[value]);
+ form.querySelector('[data-cash-count]').textContent=clp(total);
+ if(form.id==='close-cash')form.querySelector('[data-cash-difference]').textContent=cashDifference(total-Number(form.dataset.expectedCash));
 });
 
-app.addEventListener('submit',event=>{
+document.addEventListener('submit',event=>{
  const form=event.target;
- if(!['open-cash','close-cash','move-cash'].includes(form.id))return;
+ if(!['open-cash','close-cash'].includes(form.id))return;
  event.preventDefault();
- const notify=text=>{app.querySelector('#notice').textContent=text};
+ const notify=text=>{form.querySelector('[data-cash-form-message]').textContent=text};
  refreshStoredWorkspace();
  const now=new Date(),date=today(now),createdAt=now.toISOString();
  if(closedToday())return notify('La caja de hoy ya está cerrada.');
- if(form.id==='move-cash'){
-  if(!cashOpening(date))return notify('Primero abre la caja.');
-  const reason=form.elements.reason.value.trim();
-  if(!reason)return notify('Escribe el motivo del movimiento.');
-  const amount=Number(form.elements.amount.value)*(form.elements.type.value==='in'?1:-1);
-  if(amount<0&&cashClosingTotals(date).expected.Efectivo+amount<0)return notify('El retiro supera el efectivo esperado en caja.');
-  (data.cashDrawerMoves??=[]).push({date,createdAt,amount,reason});
+ const operator=form.elements.operator.value.trim();
+ if(!operator)return notify('Escribe el nombre del responsable.');
+ const count=cashCount(form);
+ let entry;
+ const opening=form.id==='open-cash';
+ if(opening){
+  if(cashOpening(date))return notify('La caja de hoy ya está abierta.');
+  entry={date,createdAt,operator,...count};
+  (data.cashOpenings??=[]).push(entry);
  }else{
-  const operator=form.elements.operator.value.trim();
-  if(!operator)return notify('Escribe el nombre del responsable.');
-  const count=cashCount(form);
-  if(form.id==='open-cash'){
-   if(cashOpening(date))return notify('La caja de hoy ya está abierta.');
-   (data.cashOpenings??=[]).push({date,createdAt,operator,...count});
-  }else{
-   if(!cashOpening(date))return notify('Primero abre la caja.');
-   if(cart.length)return notify('Termina o vacía la venta pendiente antes de cerrar.');
-   const {expected,opening}=cashClosingTotals(date);
-   const methods=Object.keys(expected).filter(method=>method!=='Efectivo');
-   if(expected.Efectivo!==Number(form.dataset.expectedCash)||methods.some(method=>Number(form.elements.namedItem('payment-'+method)?.dataset.paymentExpected)!==expected[method])){
-    message='Los movimientos de caja cambiaron. Revisa los nuevos montos antes de cerrar.';
-    render();
-    return;
-   }
-   const counted={Efectivo:count.total,...Object.fromEntries(methods.map(method=>[method,Number(form.elements['payment-'+method].value)]))};
-   const difference=Object.keys(expected).reduce((sum,method)=>sum+counted[method]-expected[method],0);
-   data.closures.push({date,createdAt,operator,opening,expected,counted,difference,denominations:count.denominations});
+  if(!cashOpening(date))return notify('Primero abre la caja.');
+  if(cart.length)return notify('Termina o vacía la venta pendiente antes de cerrar.');
+  const {expected:totals,opening:fund}=cashClosingTotals(date);
+  const expected={Efectivo:totals.Efectivo};
+  if(expected.Efectivo!==Number(form.dataset.expectedCash)){
+   form.dataset.expectedCash=expected.Efectivo;
+   form.querySelector('[data-cash-difference]').textContent=cashDifference(count.total-expected.Efectivo);
+   form.querySelector('[data-cash-expected]').textContent=clp(expected.Efectivo);
+   return notify('Cambió el efectivo esperado. Revisa el monto antes de volver a guardar.');
   }
+  const counted={Efectivo:count.total};
+  const difference=counted.Efectivo-expected.Efectivo;
+  entry={date,createdAt,operator,opening:fund,expected,counted,difference,denominations:count.denominations};
+  data.closures.push(entry);
  }
+ form.closest('dialog').close();
  message=save();
  render();
+ showCashReport(opening?'apertura':'cierre',entry);
 });
 
-app.addEventListener('click',event=>{
- if(!event.target.closest('[data-open-cash-panel]'))return;
- const opening=app.querySelector('#cash-opening');
- opening.open=true;
- opening.scrollIntoView({block:'start'});
- opening.querySelector('[name=operator]')?.focus({preventScroll:true});
+document.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.hasAttribute('data-cash-dismiss'))button.closest('dialog').close();
+ if(button.hasAttribute('data-open-cash-panel'))openCashCounter('apertura');
+ if(button.hasAttribute('data-close-cash-panel'))openCashCounter('cierre');
+ const {cashReport,cashDate:date}=button.dataset;
+ if(!cashReport)return;
+ const entry=cashReport==='apertura'?cashOpening(date):data.closures.find(closure=>closure.date===date);
+ if(entry)showCashReport(cashReport,entry);
 });

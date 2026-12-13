@@ -463,12 +463,11 @@ form[data-kind="stock"] textarea {
 .kardex-table .kardex-loss { color: #a32735; font-weight: 700; }
 
 .cash-counter input { width: 128px; }
-.cash-summary { margin-bottom: 16px; }
 
 .cash-panel { margin-bottom: 16px; scroll-margin-top: 16px; }
-.cash-panel > summary { cursor: pointer; }
-.cash-panel[open] > summary { margin-bottom: 12px; }
-.cash-panel-meta { display: inline-block; margin-inline-start: 10px; color: var(--muted); font-size: 0.9em; }
-.cash-opening-data { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; }
-.cash-opening-data dd { margin-inline-start: 0; font-weight: 700; }
 .cash-journal-counts { margin-bottom: 12px; }
+
+.cash-panel-heading h2, .cash-panel-heading p, .cash-dialog h2 { margin: 0; }
+.cash-panel-heading p { margin-top: 3px; color: var(--muted); }
+.cash-dialog { width: min(680px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.cash-dialog img { display: block; width: 100%; max-height: 65dvh; object-fit: contain; margin: 12px 0; border: 1px solid var(--border); border-radius: 12px; }

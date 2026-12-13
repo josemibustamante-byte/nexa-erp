@@ -91,7 +91,7 @@ function salesPage() {
  const checkout = closedToday()
   ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
   : cashOpening(date)?saleWorkspace():`<div class="card"><h2>Nueva venta</h2><p>Registra el fondo inicial para empezar a vender.</p><button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button></div>`;
- return heading('Ventas y caja', 'Registra ventas y concilia los pagos del turno.', '<a class="btn" href="#ventas/historial">Historial de caja</a>') +
+ return heading('Ventas y caja', 'Registra ventas y cuadra el efectivo del turno.') +
   `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${cashOpeningPanel()}
   ${checkout}
