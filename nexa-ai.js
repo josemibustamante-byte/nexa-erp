@@ -51,6 +51,41 @@ function nexaPeriod(q, now, defaultPeriod) {
  return [now,now];
 }
 
+function nexaProductSales(q,sales,now){
+ // Extract the requested item after common sales phrases, leaving date and courtesy words out.
+ const request=q.match(/\b(?:vendimos|vendio|vendieron|ventas)\s+(?:en|de)\s+(.+)/)?.[1]??
+  q.match(/\bcuantas?\s+(.+?)\s+(?:vendimos|se vendieron|se vendio)\b/)?.[1];
+ if(!request)return null;
+ const term=request.replace(/\b(?:por favor|hoy(?: dia)?|ayer|esta jornada|(?:este|el) mes(?: pasado| anterior)?|esta semana|este ano|(?:los )?ultimos? (?:seis|6) meses|(?:los )?ultimos? (?:siete|7) dias)\b.*$/,'')
+  .replace(/[^a-z0-9 -]/g,' ').trim().replace(/^(?:la|las|el|los)\s+/,'');
+ if(!term||/^(?:total|general|clp|pesos|caja)$/.test(term))return null;
+ const normalizeItem=value=>normalizeSaleText(value)
+  .replace(/\b(?:barritas?|barras?)\b/g,'barra').replace(/[^a-z0-9 -]/g,' ');
+ const words=normalizeItem(term).split(/\s+/).filter(Boolean);
+ const [from,to]=nexaPeriod(q,now,'day');
+ const grouped=new Map();
+ for(const sale of sales){
+  if(sale.date<from||sale.date>to)continue;
+  const sign=sale.creditOf||sale.total<0?-1:1;
+  for(const line of sale.lines){
+   const name=normalizeItem(line.name);
+   const tokens=name.split(/\s+/);
+   if(!words.every(word=>tokens.includes(word)||tokens.includes(word.replace(/s$/,''))||line.productCode===word))continue;
+   const row=grouped.get(line.name)??{units:0,amount:0};
+   row.units+=sign*line.qty;
+   row.amount+=sign*line.qty*line.price;
+   grouped.set(line.name,row);
+  }
+ }
+ if(!grouped.size)return {text:'No encontré ventas de «'+term+'» del '+nexaRangeLabel(from,to)+'.'};
+ const rows=[...grouped].sort(([a],[b])=>a.localeCompare(b,'es-CL'));
+ const units=rows.reduce((total,[,row])=>total+row.units,0);
+ const amount=rows.reduce((total,[,row])=>total+row.amount,0);
+ return {text:'Ventas de «'+term+'» del '+nexaRangeLabel(from,to)+', con las devoluciones descontadas.',
+  cards:[['Unidades netas',nexaNumber.format(units)],['Monto de los productos',clp(amount)]],
+  table:{columns:['Producto','Unidades netas','Monto'],rows:rows.map(([name,row])=>[name,nexaNumber.format(row.units),clp(row.amount)])}};
+}
+
 function nexaSalesAnalysis(q, sales, now) {
  const month=now.slice(0,7);
  if (/graf|evoluc|tendencia|seis meses|6 meses/.test(q)) {
@@ -186,7 +221,7 @@ const nexaLocalProvider = {
     ...(rows.length?{table:{columns:['Producto','Stock','Mínimo'],rows:rows.map(p=>[p.name,p.stock,p.min])}}:{}),links};
   }
   if (/gast|egres|caja|finanz|resultados|flujo|utilidad|ganancia|margen|rentabili|beneficio|ingreso/.test(q)) return nexaCashResponse(q,snapshot.movements,now);
-  if (/vent|vend|factur|recaud|graf|cuanto.*(?:hicimos|entro)/.test(q)) return nexaSalesAnalysis(q,snapshot.sales,now);
+  if (/vent|vend|factur|recaud|graf|cuanto.*(?:hicimos|entro)/.test(q)) return nexaProductSales(q,snapshot.sales,now)??nexaSalesAnalysis(q,snapshot.sales,now);
   if (/tarea/.test(q)) {
    const rows=snapshot.tasks.filter(task=>!task[1]);
    return {text:!snapshot.tasks.length?'No hay tareas registradas fuera de las tareas de ejemplo.':rows.length?'Tareas pendientes del equipo.':'Todas las tareas registradas están completadas.',
