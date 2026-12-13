@@ -305,14 +305,17 @@ function startNexaVoice(form) {
  stopNexaVoice(true);
  const recognition=new SpeechInput();
  const input=form.elements.question;
- const original=input.value;
+ let transcribed=false;
  recognition.lang='es-CL';
  recognition.interimResults=true;
  const active=()=>nexaVoice?.recognition===recognition && form.isConnected;
  recognition.onstart=()=>{if(active())setNexaVoiceState(form,true,'Escuchando…')};
  recognition.onresult=event=>{
   if (!active()) return;
-  input.value=Array.from(event.results,result=>result[0].transcript).join(' ').trim().slice(0,input.maxLength)||original;
+  const transcript=Array.from(event.results,result=>result[0].transcript).join(' ').trim();
+  if (!transcript) return;
+  transcribed=true;
+  input.value=transcript.slice(0,input.maxLength);
   nexaDraft=input.value;
  };
  recognition.onerror=event=>{
@@ -321,14 +324,19 @@ function startNexaVoice(form) {
   const text={
    'not-allowed':'El navegador bloqueó el micrófono. Puedes habilitarlo en los permisos del sitio o escribir.',
    'audio-capture':'No encontramos un micrófono disponible. Puedes escribir tu consulta.',
-   'no-speech':'No se detectó voz. Puedes volver a intentarlo o escribir.'
-  }[event.error]??'El dictado no pudo iniciarse o se interrumpió. Puedes escribir tu consulta.';
-  setNexaVoiceState(form,false,text);
+   'no-speech':'No se detectó voz. Vuelve a pulsar el micrófono y habla cuando aparezca «Escuchando…».',
+   'network':'El navegador no pudo conectar con su servicio de reconocimiento de voz.',
+   'service-not-allowed':'Este navegador no permite usar su servicio de reconocimiento de voz.',
+   'language-not-supported':'El servicio de voz de este navegador no admite español de Chile.',
+   'aborted':'El navegador interrumpió el dictado.'
+  }[event.error]??'El navegador informó un error de dictado ('+(event.error||'sin código')+').';
+  const fallback=/Windows/.test(navigator.userAgent)?' Haz clic en el cuadro y pulsa Windows + H para dictar.':' Puedes escribir tu consulta en el cuadro.';
+  setNexaVoiceState(form,false,text+fallback);
  };
  recognition.onend=()=>{
   if (!active()) return;
   nexaVoice=null;
-  setNexaVoiceState(form,false,'Revisa la transcripción y presiona Enviar.');
+  setNexaVoiceState(form,false,transcribed?'Revisa la transcripción y presiona Enviar.':'El dictado terminó sin transcripción. Vuelve a pulsar el micrófono o escribe tu consulta.');
  };
  try {
   nexaVoice={recognition,form};
