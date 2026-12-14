@@ -409,8 +409,7 @@ function openNexaModule(link) {
  if (link.module==='ventas') {
   Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',method:'',recordedOnly:true});
  } else if (link.module==='finanzas') {
-  financeMonth=link.month;
-  financeRecordedOnly=true;
+  setResultsMonth(link.month);
  } else if (link.module==='inventario') {
   query='';
   category='';
@@ -419,7 +418,7 @@ function openNexaModule(link) {
   inventoryRiskOnly=true;
  }
  const showResults=()=>{
-  const target=app.querySelector(link.module==='ventas'?'#sales-history-filters':'h1');
+  const target=app.querySelector(link.module==='ventas'?'#sales-history-filters':link.module==='finanzas'?'#results-cash':'h1');
   target?.scrollIntoView({block:'start'});
   if (target) {
    if (!target.hasAttribute('tabindex')) target.tabIndex=-1;

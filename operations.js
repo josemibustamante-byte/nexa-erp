@@ -234,7 +234,7 @@ function registerSale(form) {
   const previousDiscount=saleDiscountAmount(runningSubtotal,percent);
   runningSubtotal+=item.price*qty;
   return {name:item.name,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
-   ...(item.product?{productCode:item.product.code}:{})};
+   ...(item.product?{productCode:item.product.code,productCategory:item.product.category,unitCost:item.product.cost}:{})};
  });
  data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,total,method:form.method,discountPercent:percent,discountAmount:discount,
   documentType:saleDocumentTypes.includes(form.documentType)?form.documentType:'Boleta',customer:customer?.id,lines:saleLines});
