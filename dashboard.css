@@ -528,7 +528,7 @@ form[data-kind="stock"] textarea {
 .results-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
 .results-drivers li { gap: 12px; }
 .results-total { padding-top: 10px; border-top: 1px solid var(--border); }
-.results-grid tfoot { background: #e8f8f3; font-weight: 700; }
+.results-comparison-table tfoot { background: #e8f8f3; font-weight: 700; }
 @media (max-width: 850px) {
  .results-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .results-grid { grid-template-columns: minmax(0,1fr); }

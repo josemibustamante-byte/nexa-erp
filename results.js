@@ -120,7 +120,7 @@ function resultsComparison(current,comparison,detail){
    }).join('')}</ul>
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
     ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
-  breakdown:`<section class="card"><h2>Ventas por línea de negocio</h2>
+  breakdown:`<section class="card operation-section"><h2>Ventas por línea de negocio</h2>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
    ${resultsComparisonHead('Categoría o línea')}<tbody>
     ${deltas.map(([name])=>`<tr>${td(name)}${resultsComparisonCells(current.groups.get(name)??0,comparison.groups.get(name)??0)}</tr>`).join('')||
@@ -366,7 +366,7 @@ function resultsImprovements(period,baseline,filter,workspace){
    evidence:`Pasó de ${clp(decline.previous)} a ${clp(decline.now)} (${resultsVariation(decline.delta,decline.previous)}).`,
    action:'Revisa si estuvo disponible y visible. '+promotion,target:'product',code:decline.code});
  }
- return `<section class="card operation-section results-improvements"><h2>Propuestas de mejora</h2>
+ return `<section class="card results-improvements"><h2>Propuestas de mejora</h2>
   <p class="muted">Acciones para probar según el período y la categoría seleccionados.${resultsDemo?' Basadas en datos ficticios.':''}</p>
   ${proposals.length?`<div class="results-improvement-list">${proposals.map(proposal=>`<article>
    <h3>${proposal.topic}</h3><strong>${esc(proposal.name)}</strong><p class="results-improvement-evidence">${esc(proposal.evidence)}</p>
@@ -440,8 +440,8 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,category,current,comparison)}
-  <div class="results-grid"><div class="results-stack">${resultsChart(lines,to,period)}${breakdown}</div><div class="results-stack">${drivers}${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
-  ${resultsImprovements(period,baseline,resultsFilters,workspace)}`;
+  <div class="results-grid"><div class="results-stack">${resultsChart(lines,to,period)}${resultsImprovements(period,baseline,resultsFilters,workspace)}</div><div class="results-stack">${drivers}${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
+  ${breakdown}`;
 }
 
 app.addEventListener('submit',event=>{
