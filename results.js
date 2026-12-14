@@ -89,7 +89,9 @@ function resultsVariation(amount,base,example){
  return sign+resultsPercent.format(percent)+' %'+(!base&&amount!==0?' · Ejemplo':'');
 }
 
-const resultsComparisonHead='<th>Período actual</th><th>Período comparado</th><th>Variación</th>';
+const resultsComparisonHead=label=>`<colgroup><col class="results-comparison-name"></colgroup><colgroup span="2"></colgroup><colgroup><col></colgroup>
+ <thead><tr><th scope="col" rowspan="2">${label}</th><th scope="colgroup" colspan="2">Período</th><th scope="col" rowspan="2">Variación</th></tr>
+ <tr><th scope="col">Actual</th><th scope="col">Comparado</th></tr></thead>`;
 
 function resultsComparisonCells(now,previous){
  const delta=now-previous;
@@ -119,8 +121,8 @@ function resultsComparison(current,comparison,detail){
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
     ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
   breakdown:`<section class="card"><h2>Ventas por línea de negocio</h2>
-   <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table>
-   <thead><tr><th>Categoría o línea</th>${resultsComparisonHead}</tr></thead><tbody>
+   <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
+   ${resultsComparisonHead('Categoría o línea')}<tbody>
     ${deltas.map(([name])=>`<tr>${td(name)}${resultsComparisonCells(current.groups.get(name)??0,comparison.groups.get(name)??0)}</tr>`).join('')||
      '<tr><td colspan="4">No hay ventas para los filtros seleccionados.</td></tr>'}
    </tbody><tfoot><tr><th scope="row">Total ventas</th>${resultsComparisonCells(current.sales,comparison.sales)}</tr></tfoot></table></div></section>`
@@ -144,59 +146,58 @@ function resultsChartCell(row,previous,key){
 
 function resultsChart(lines,end,period){
  const controls=resultsModeSelect('results-chart-mode','Agrupar ventas',resultsChartModes,resultsChartMode);
- if(resultsChartMode!=='monthly')return resultsTimeChart(period,controls);
-
+ const monthly=resultsChartMode==='monthly';
  const endMonth=end.slice(0,7);
- const series=Array.from({length:resultsSpan},(_,index)=>{
+ const series=monthly?Array.from({length:resultsSpan},(_,index)=>{
   const month=shiftMonth(endMonth,index-resultsSpan+1);
-  const summary=summarizeResults(lines,month+'-01',month===endMonth?end:resultsMonthEnd(month));
-  return {month,...summary};
- });
- const priorMonth=shiftMonth(series[0].month,-1);
- const prior=summarizeResults(lines,priorMonth+'-01',resultsMonthEnd(priorMonth));
- const values=series.flatMap(row=>[row.sales,row.cost,row.profit??0]);
- const max=Math.max(1,...values), min=Math.min(0,...values);
+  return {month,label:financeLabel(month,'short'),fullLabel:financeLabel(month),
+   ...summarizeResults(lines,month+'-01',month===endMonth?end:resultsMonthEnd(month))};
+ }):resultsTimeSeries(period);
+ const priorMonth=monthly?shiftMonth(series[0].month,-1):null;
+ const prior=monthly?summarizeResults(lines,priorMonth+'-01',resultsMonthEnd(priorMonth)):null;
+ const max=Math.max(1,...series.map(row=>Math.max(row.sales,row.cost,row.profit??0)));
+ const min=Math.min(0,...series.map(row=>Math.min(row.sales,row.cost,row.profit??0)));
  const baseline=max/(max-min)*100;
  const labels=['Ventas','Costo operacional','Resultado operacional'];
- return `<section class="card"><div class="between results-chart-head"><div><h2>Evolución mensual</h2><p class="muted">${financeLabel(series[0].month)} a ${resultsDate(end)}</p></div>
-  <div class="row">${controls}${(resultsDemo?[6,12,24]:[6,12]).map(span=>`<button type="button" class="btn ${span===resultsSpan?'selected':''}" data-results-span="${span}" aria-pressed="${span===resultsSpan}">${span} meses</button>`).join('')}</div></div>
-  <div class="results-chart-scroll"><div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
+ const hasData=series.some(row=>row.count);
+ const title=monthly?'Evolución mensual':'Evolución '+resultsChartModes[resultsChartMode].toLowerCase();
+ const timing=monthly?financeLabel(series[0].month)+' a '+resultsDate(end):resultsRange(resultsFilters.from,end);
+ return `<section class="card"><div class="between results-chart-head"><div><h2>${title}</h2><p class="muted">${timing}</p></div>
+  <div class="row">${controls}${monthly?(resultsDemo?[6,12,24]:[6,12]).map(span=>`<button type="button" class="btn ${span===resultsSpan?'selected':''}" data-results-span="${span}" aria-pressed="${span===resultsSpan}">${span} meses</button>`).join(''):''}</div></div>
+  ${resultsChartMode==='hourly'&&period.some(line=>!line.hour)?'<p class="muted">Las ventas sin hora registrada quedan fuera de esta vista.</p>':''}
+  ${hasData?`<div class="results-chart-scroll" tabindex="0" role="region" aria-label="Gráfico de evolución">
+  <div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
   ${series.map(row=>`<div class="results-chart-month"><div class="results-chart-bars">${[row.sales,row.cost,row.profit].map((value,index)=>{
    const height=Math.abs(value??0)/(max-min)*100;
    return `<span class="results-bar results-bar-${index}" style="--bar-height:${height}%;--bar-top:${baseline-(value>0?height:0)}%"
-    title="${labels[index]}: ${value===null?'Sin datos':clp(value)}" aria-hidden="true"></span>`;
-  }).join('')}</div><small>${financeLabel(row.month,'short')}</small></div>`).join('')}
-  </div></div>
+    title="${esc(row.fullLabel)} · ${labels[index]}: ${value===null?'Sin datos':clp(value)}" aria-hidden="true"></span>`;
+  }).join('')}</div><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></div>`).join('')}
+  </div></div>`:'<p>No hay ventas registradas para esta vista.</p>'}
   <div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
-  <details id="results-monthly-figures" class="operation-section" ${app.querySelector('#results-monthly-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
-  <p class="muted results-note">Variación porcentual frente al mes anterior completo.</p>
-  <div class="table-wrap"><table><thead><tr><th>Mes</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
-   <tbody>${series.map((row,index)=>`<tr>${td(financeLabel(row.month))}${['sales','cost','profit'].map(key=>resultsChartCell(row,series[index-1]??prior,key)).join('')}</tr>`).join('')}</tbody>
-  </table></div></details></section>`;
+  ${hasData?`<details id="results-monthly-figures" class="operation-section" ${app.querySelector('#results-monthly-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
+  ${monthly?'<p class="muted results-note">Variación porcentual frente al mes anterior completo.</p>':''}
+  <div class="table-wrap"><table><thead><tr><th>${monthly?'Mes':'Intervalo'}</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
+   <tbody>${series.map((row,index)=>`<tr>${td(row.fullLabel)}${['sales','cost','profit'].map(key=>monthly?resultsChartCell(row,series[index-1]??prior,key):td(row[key]===null?'Sin datos':clp(row[key]))).join('')}</tr>`).join('')}</tbody>
+  </table></div></details>`:''}</section>`;
 }
 
-function resultsTimeChart(lines,controls){
+function resultsTimeSeries(lines){
  const weekdays=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
- const weekdaysShort=new Intl.DateTimeFormat('es-CL',{weekday:'short',timeZone:'UTC'});
  const mode=resultsChartMode;
- const labels=mode==='weekday'?weekdays:mode==='hourly'?Array.from({length:24},(_,hour)=>String(hour).padStart(2,'0')+':00'):[...new Set(lines.map(line=>line.date))].sort();
- const amounts=new Map(labels.map(label=>[label,0]));
- let missing=0;
+ const keys=mode==='weekday'?weekdays:mode==='hourly'?Array.from({length:24},(_,hour)=>String(hour).padStart(2,'0')+':00'):[...new Set(lines.map(line=>line.date))].sort();
+ const groups=new Map(keys.map(key=>[key,[]]));
+ const weekdayShort=new Intl.DateTimeFormat('es-CL',{weekday:'short',timeZone:'UTC'});
  for(const line of lines){
-  if(mode==='hourly'&&!line.hour){missing++;continue;}
-  const weekday=new Date(line.date+'T12:00:00Z').getUTCDay();
-  const key=mode==='weekday'?weekdays[(weekday+6)%7]:mode==='hourly'?line.hour+':00':line.date;
-  amounts.set(key,(amounts.get(key)??0)+line.amount);
+  if(mode==='hourly'&&!line.hour)continue;
+  const day=new Date(line.date+'T12:00:00Z').getUTCDay();
+  const key=mode==='weekday'?weekdays[(day+6)%7]:mode==='hourly'?line.hour+':00':line.date;
+  groups.get(key).push(line);
  }
- const max=Math.max(1,...[...amounts.values()].map(Math.abs));
- return `<section class="card"><div class="between results-chart-head"><div><h2>Ventas ${resultsChartModes[mode].toLowerCase()}</h2>
-  <p class="muted">Ventas netas del período principal.</p></div>${controls}</div>
-  ${missing?'<p class="muted">Las ventas sin hora registrada quedan fuera de esta vista.</p>':''}
-  ${lines.length&&missing!==lines.length?`<ul class="list results-time-list">${[...amounts].map(([label,amount])=>{
-   const name=mode==='daily'?weekdaysShort.format(new Date(label+'T12:00:00Z'))+' '+resultsDate(label):label;
-   return `<li><span>${name}</span><strong class="${amount<0?'finance-negative':''}">${clp(amount)}</strong>
-    <span class="results-time-track" aria-hidden="true"><i style="width:${Math.abs(amount)/max*100}%" class="${amount<0?'negative':''}"></i></span></li>`;
-  }).join('')}</ul>`:'<p>No hay ventas registradas para esta vista.</p>'}</section>`;
+ return [...groups].map(([key,group])=>{
+  const label=mode==='daily'?Number(key.slice(-2))+'/'+Number(key.slice(5,7)):mode==='weekday'?key.slice(0,3):key;
+  const fullLabel=mode==='daily'?weekdayShort.format(new Date(key+'T12:00:00Z'))+' '+resultsDate(key):key;
+  return {label,fullLabel,...summarizeResults(group,resultsFilters.from,resultsFilters.to)};
+ });
 }
 
 const resultsInRange=(lines,from,to)=>lines.filter(line=>line.date>=from&&line.date<=to);
@@ -225,8 +226,8 @@ function resultsProductTable(heading,columns,rows,empty){
 }
 
 function resultsProductComparison(description,rows){
- return `<p class="muted">${description}</p><div class="table-wrap" tabindex="0" role="region" aria-label="Comparación por producto"><table>
-  <thead><tr><th>Producto</th>${resultsComparisonHead}</tr></thead><tbody>
+ return `<p class="muted">${description}</p><div class="table-wrap" tabindex="0" role="region" aria-label="Comparación por producto"><table class="results-comparison-table">
+  ${resultsComparisonHead('Producto')}<tbody>
   ${rows.map(row=>`<tr>${td(row.name)}${resultsComparisonCells(row.now,row.previous)}</tr>`).join('')||
     '<tr><td colspan="4">No hay productos para comparar.</td></tr>'}</tbody></table></div>`;
 }
