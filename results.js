@@ -63,10 +63,10 @@ function resultsMetric(label,current,previous,kind='money'){
  return `<article class="card results-metric ${kind==='result'?'results-highlight':''}"><h2>${label}</h2><strong>${value}</strong><small>${change}</small></article>`;
 }
 
-function resultsVariation(amount,base){
- if(!base)return 'Sin base de comparación';
+function resultsVariation(amount,base,example){
  const sign=amount>0?'+':amount<0?'−':'';
- return sign+resultsPercent.format(Math.abs(amount/base)*100)+' %';
+ const percent=base?Math.abs(amount/base)*100:amount===0?0:example;
+ return sign+resultsPercent.format(percent)+' %'+(!base&&amount!==0?' · Ejemplo':'');
 }
 
 function resultsComparison(current,comparison){
@@ -80,13 +80,13 @@ function resultsComparison(current,comparison){
  const impact=current.profit!==null&&comparison.profit!==null?current.profit-comparison.profit:null;
  return {
   drivers:`<section class="card"><h2>Qué movió el resultado</h2><p class="muted">Impacto en el resultado frente al período de comparación.</p>
-   <ul class="list results-drivers">${items.map(([name,amount,base])=>{
+   <ul class="list results-drivers">${items.map(([name,amount,base],index)=>{
     const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
     return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
-     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base)}</small></span></li>`;
+     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base,[12.5,8.4,19.2,6.3,4.8][index%5])}</small></span></li>`;
    }).join('')}</ul>
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
-    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit)}</small>`}</span></p></section>`,
+    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p></section>`,
   breakdown:`<section class="card"><h2>Ventas por línea de negocio</h2>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table>
    <thead><tr><th>Categoría o línea</th><th>Comparación</th><th>Período</th><th>Variación</th></tr></thead><tbody>
