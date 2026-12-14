@@ -551,3 +551,17 @@ form[data-kind="stock"] textarea {
 @media (max-width: 980px) {
  .results-filters { grid-template-columns: minmax(0,1fr); grid-template-rows: repeat(3,1fr) auto auto; }
 }
+
+.results-view-select { display: grid; gap: 3px; font-size: 13px; }
+.results-chart-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.results-time-list { max-height: 330px; overflow: auto; padding-right: 6px; }
+.results-time-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 6px 0; }
+.results-time-track { height: 7px; grid-column: 1 / -1; border-radius: 6px; background: #e3edf2; overflow: hidden; }
+.results-time-track i { display: block; height: 100%; background: #078a81; }
+.results-time-track .negative { background: #a32735; }
+.results-highlights { margin-bottom: 16px; }
+.results-highlight-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); gap: 10px; }
+.results-highlight-list article { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fbfd; }
+.results-highlight-list p { margin: 4px 0 9px; }
+.results-demo-tag { color: var(--muted); margin-inline-start: 4px; }
+#results-impact { scroll-margin-top: 12px; }
