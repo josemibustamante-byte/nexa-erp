@@ -323,7 +323,6 @@ function resultsHighlights(period,baseline,category,current,comparison){
 }
 
 function resultsImprovements(period,baseline,filter,workspace){
- const proposals=[];
  const products=workspace.products.filter(product=>!filter.category||product.category===filter.category);
  const byCode=new Map(products.map(product=>[product.code,product]));
  const soldNow=resultsProducts(period.filter(line=>!line.credit));
@@ -337,35 +336,36 @@ function resultsImprovements(period,baseline,filter,workspace){
   item.units+=move.quantity;
   wasteByProduct.set(key,item);
  }
- const largestWaste=[...wasteByProduct.values()].sort((a,b)=>b.units-a.units)[0];
- if(largestWaste)proposals.push({
-  topic:'Reducir merma',name:largestWaste.name,evidence:`${largestWaste.units} unidades registradas como merma en el período actual.`,
+ const wasteProposals=[...wasteByProduct.values()].sort((a,b)=>b.units-a.units).map(item=>({
+  topic:'Reducir merma',name:item.name,evidence:`${item.units} unidades registradas como merma en el período actual.`,
   action:'Revisa el motivo y la fecha de vencimiento. Si se repite, compra lotes más pequeños y exhibe primero las unidades aptas que vencen antes.',
   target:'waste'
- });
- const unsold=products.filter(product=>!soldNow.has(product.code)&&(
+ }));
+ const unsoldProducts=products.filter(product=>!soldNow.has(product.code)&&(
   product.stock>0&&(period.length>0||soldBefore.has(product.code))||
   product.stock==null&&soldBefore.has(product.code)
- )).sort((a,b)=>(soldBefore.get(b.code)?.units??0)-(soldBefore.get(a.code)?.units??0))[0];
- if(unsold){
+ )).sort((a,b)=>(soldBefore.get(b.code)?.units??0)-(soldBefore.get(a.code)?.units??0));
+ const unsoldCodes=new Set(unsoldProducts.map(product=>product.code));
+ const visibilityProposals=unsoldProducts.map(unsold=>{
   const previous=soldBefore.get(unsold.code)?.units??0;
-  proposals.push({topic:'Dar visibilidad',name:unsold.name,
+  return {topic:'Dar visibilidad',name:unsold.name,
    evidence:previous?`De ${previous} unidades vendidas en el período comparado a 0 en el actual.`:'0 unidades vendidas en el período actual y stock disponible hoy.',
    action:'Ponlo a la vista en el mostrador y mide si se vende durante la próxima semana. Si sigue sin salir, prueba un pack con un producto de mayor rotación.',
-   target:previous?'product':'',code:unsold.code});
- }
- const decline=differences.find(row=>row.previous>0&&row.delta<0&&row.code!==unsold?.code);
- if(decline){
+   target:previous?'product':'',code:unsold.code};
+ });
+ const salesProposals=differences.filter(row=>row.previous>0&&row.delta<0&&!unsoldCodes.has(row.code)).map(decline=>{
   const product=byCode.get(decline.code);
   const price=product?(product.price??productSalePrice(product)):null;
   const floor=product&&Number.isFinite(product.cost)?Math.ceil(product.cost/.7):null;
   const promotion=floor&&price>floor?
    `Si pruebas un descuento, usa ${clp(floor)} como precio mínimo de referencia para conservar un margen del 30 % al costo actual.`:
    floor?'Prioriza la exhibición o un pack y revisa el margen antes de descontar.':'Si haces un pack o descuento de prueba, calcula primero el margen con el costo vigente.';
-  proposals.push({topic:'Recuperar ventas',name:decline.name,
+  return {topic:'Recuperar ventas',name:decline.name,
    evidence:`Pasó de ${clp(decline.previous)} a ${clp(decline.now)} (${resultsVariation(decline.delta,decline.previous)}).`,
-   action:'Revisa si estuvo disponible y visible. '+promotion,target:'product',code:decline.code});
- }
+   action:'Revisa si estuvo disponible y visible. '+promotion,target:'product',code:decline.code};
+ });
+ const groups=[wasteProposals,visibilityProposals,salesProposals];
+ const proposals=[...groups.map(group=>group[0]).filter(Boolean),...groups.flatMap(group=>group.slice(1))].slice(0,4);
  return `<section class="card results-improvements"><h2>Propuestas de mejora</h2>
   <p class="muted">Acciones para probar según el período y la categoría seleccionados.${resultsDemo?' Basadas en datos ficticios.':''}</p>
   ${proposals.length?`<div class="results-improvement-list">${proposals.map(proposal=>`<article>
