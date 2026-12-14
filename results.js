@@ -115,6 +115,16 @@ function resultsModeSelect(id,label,modes,selected){
   `<option value="${value}" ${value===selected?'selected':''}>${name}</option>`).join('')}</select></label>`;
 }
 
+function resultsChartCell(row,previous,key){
+ const value=row[key],base=previous[key];
+ const comparable=row.count>0&&previous.count>0&&value!==null&&base!==null&&base!==0&&
+  (key==='sales'||(!row.unknown&&!previous.unknown));
+ const delta=comparable?value-base:null;
+ const percent=delta===null?'Sin base':resultsVariation(delta,base);
+ const direction=delta<0?'finance-negative':delta>0?'finance-positive':'';
+ return `<td>${value===null?'Sin datos':clp(value)}<small class="results-monthly-variation ${direction}">${percent}</small></td>`;
+}
+
 function resultsChart(lines,end,period){
  const controls=resultsModeSelect('results-chart-mode','Agrupar ventas',resultsChartModes,resultsChartMode);
  if(resultsChartMode!=='monthly')return resultsTimeChart(period,controls);
@@ -125,6 +135,8 @@ function resultsChart(lines,end,period){
   const summary=summarizeResults(lines,month+'-01',month===endMonth?end:resultsMonthEnd(month));
   return {month,...summary};
  });
+ const priorMonth=shiftMonth(series[0].month,-1);
+ const prior=summarizeResults(lines,priorMonth+'-01',resultsMonthEnd(priorMonth));
  const values=series.flatMap(row=>[row.sales,row.cost,row.profit??0]);
  const max=Math.max(1,...values), min=Math.min(0,...values);
  const baseline=max/(max-min)*100;
@@ -139,8 +151,10 @@ function resultsChart(lines,end,period){
   }).join('')}</div><small>${financeLabel(row.month,'short')}</small></div>`).join('')}
   </div></div>
   <div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
-  <details class="operation-section"><summary>Ver cifras del gráfico</summary><div class="table-wrap"><table><thead><tr><th>Mes</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
-   <tbody>${series.map(row=>`<tr>${td(financeLabel(row.month))}${td(clp(row.sales))}${td(clp(row.cost))}${td(row.profit===null?'Sin datos':clp(row.profit))}</tr>`).join('')}</tbody>
+  <details id="results-monthly-figures" class="operation-section" ${app.querySelector('#results-monthly-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
+  <p class="muted results-note">Variación porcentual frente al mes anterior completo.</p>
+  <div class="table-wrap"><table><thead><tr><th>Mes</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
+   <tbody>${series.map((row,index)=>`<tr>${td(financeLabel(row.month))}${['sales','cost','profit'].map(key=>resultsChartCell(row,series[index-1]??prior,key)).join('')}</tr>`).join('')}</tbody>
   </table></div></details></section>`;
 }
 
