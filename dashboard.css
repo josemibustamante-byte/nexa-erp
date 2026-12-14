@@ -570,3 +570,5 @@ form[data-kind="stock"] textarea {
 
 .results-monthly-variation { display: block; font-size: 12px; margin-top: 3px; }
 .results-highlight-context { display: block; margin-bottom: 4px; color: var(--muted); }
+
+.results-metric-variation { font-size: 14px; font-weight: 700; margin: 3px 0; }

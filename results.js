@@ -68,12 +68,19 @@ function summarizeResults(lines,from,to){
 
 function resultsMetric(label,current,previous,kind='money'){
  const margin=kind==='margin';
- const value=current===null?'Sin datos':margin?resultsPercent.format(current)+' %':clp(current);
+ const display=value=>value===null?'Sin datos':margin?resultsPercent.format(value)+' %':clp(value);
  const difference=current!==null&&previous!==null?current-previous:null;
- const change=difference===null?'Comparación no disponible':margin?
-  (difference>0?'+':'')+resultsPercent.format(difference)+' pp vs. comparación':
-  resultsSigned(difference)+' vs. comparación'+(previous>0?' · '+resultsPercent.format(difference/previous*100)+' %':'');
- return `<article class="card results-metric ${kind==='result'?'results-highlight':''}"><h2>${label}</h2><strong>${value}</strong><small>${change}</small></article>`;
+ const direction=difference>0?'finance-positive':difference<0?'finance-negative':'';
+ const arrow=difference>0?'↑':difference<0?'↓':'';
+ const change=difference===null?'':difference===0?'Sin variación':margin?
+  (difference>0?'+':'−')+resultsPercent.format(Math.abs(difference))+' pp':
+  resultsSigned(difference)+(previous!==0?' · '+resultsVariation(difference,previous):'');
+ return `<article class="card results-metric ${kind==='result'?'results-highlight':''}">
+  <h2>${label}</h2><strong>${display(current)}</strong>
+  ${difference===null?'<small>Comparación no disponible</small>':
+   `<div class="results-metric-variation ${direction}">${arrow?`<span aria-hidden="true">${arrow}</span> `:''}${change}</div>
+   <small>Pasó de ${display(previous)} a ${display(current)}.</small>`}
+ </article>`;
 }
 
 function resultsVariation(amount,base,example){
