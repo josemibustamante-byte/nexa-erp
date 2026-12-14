@@ -57,6 +57,27 @@ function resultsDemoWorkspace(){
   }
   if(day===3)movements.push({date,amount:-randomInt(250,420)*1000,name:'Pago de reposición de ejemplo'});
  }
+ const cleaning=[
+  {name:'Desinfectante de superficies',price:3400},
+  {name:'Paño de microfibra',price:2200},
+  {name:'Limpiador multiuso',price:2900}
+ ].map((product,index)=>({...product,code:'preview-cleaning-'+index,category:'Limpieza'}));
+ products.push(...cleaning);
+ const tickets=plans.filter(plan=>['entrada','alto-normal','cinco'].includes(plan.code));
+ for(let date=from;date<=to;date=dateOffset(date,1)){
+  const month=Number(date.slice(5,7));
+  for(const [index,product] of [...cleaning,...tickets].entries()){
+   const demand=(month+index)%2===0?7:3;
+   if(randomInt(1,10)>demand)continue;
+   const qty=randomInt(1,index<3?3:4);
+   const price=Math.round(product.price*randomInt(90,110)/10000)*100;
+   const line={name:product.name,qty,price,discountAmount:0,
+    ...(product.code.startsWith('preview-cleaning')?{productCode:product.code,productCategory:product.category,unitCost:Math.round(price*.55)}:{})};
+   const id='preview-sale-'+sales.length,total=qty*price;
+   sales.push({id,date,createdAt:date+'T19:00:00Z',total,method:pick(['Efectivo','Débito','Crédito','Transferencia']),lines:[line]});
+   movements.push({date,amount:total,name:'Cobro de venta de ejemplo',saleId:id});
+  }
+ }
  resultsDemoCache={endMonth,from,to,products,sales,movements,stockMovements};
  return resultsDemoCache;
 }

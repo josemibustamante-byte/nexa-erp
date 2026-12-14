@@ -9,6 +9,7 @@ let resultsSpan=6;
 let resultsChartMode='monthly';
 let resultsImpactMode='drivers';
 let resultsExample='';
+let resultsProductFocus='';
 const resultsChartModes={monthly:'Mensual',daily:'Por fecha',weekday:'Por día de la semana',hourly:'Por hora'};
 const resultsImpactModes={drivers:'Cambios del período',most:'Productos más vendidos',least:'Productos menos vendidos',waste:'Mermas registradas',products:'Comparar productos',ticket:'Aporte al ticket promedio'};
 const resultsPercent=new Intl.NumberFormat('es-CL',{maximumFractionDigits:1});
@@ -27,7 +28,7 @@ function resultsSaleLines(workspace){
  const products=new Map(workspace.products.map(product=>[product.code,product]));
  const byName=new Map();
  for(const product of workspace.products)byName.set(product.name,byName.has(product.name)?null:product);
- const services=new Map(plans.map(plan=>[plan.name,plan.type==='Membresía'?'Membresías':'Entradas y pases']));
+ const services=new Map(plans.map(plan=>[plan.name,plan.type==='Membresía'?'Membresías':'Tickets']));
  return workspace.sales.filter(isRecordedSale).flatMap(sale=>{
   const credit=Boolean(sale.creditOf)||sale.documentType==='Nota de crédito'||sale.total<0;
   const time=sale.createdAt?new Date(sale.createdAt):null;
@@ -40,7 +41,7 @@ function resultsSaleLines(workspace){
    const unitCost=historical?line.unitCost:product?.cost;
    const requiresCost=!service&&!credit;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
-   return {date:sale.date,hour,saleId:sale.id,credit,name:line.name,productCode:line.productCode??product?.code,
+   return {date:sale.date,hour,saleId:sale.id,credit,name:line.name,productCode:line.productCode??product?.code??(service?'service:'+line.name:undefined),
     units:line.qty*(credit?-1:1),category:category||'Sin clasificar',amount,
     cost:requiresCost&&Number.isFinite(unitCost)?unitCost*line.qty:0,
     estimated:requiresCost&&!historical&&Number.isFinite(unitCost),
@@ -207,6 +208,18 @@ function resultsProductTable(heading,columns,rows,empty){
   <tbody>${rows.map(row=>`<tr>${row.map(td).join('')}</tr>`).join('')||`<tr><td colspan="${columns.length}">${empty}</td></tr>`}</tbody></table></div>`;
 }
 
+function resultsProductDifferences(period,baseline,ticket=false){
+ const initial=ticket?resultsAverageTicket(baseline).count:1;
+ const current=ticket?resultsAverageTicket(period).count:1;
+ const before=resultsProducts(ticket?baseline.filter(line=>!line.credit):baseline);
+ const after=resultsProducts(ticket?period.filter(line=>!line.credit):period);
+ return [...new Set([...before.keys(),...after.keys()])].map(code=>{
+  const name=after.get(code)?.name??before.get(code).name;
+  const previous=(before.get(code)?.amount??0)/Math.max(1,initial),now=(after.get(code)?.amount??0)/Math.max(1,current);
+  return {code,name,previous,now,delta:now-previous};
+ }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name,'es-CL'));
+}
+
 function resultsProductDetail(period,baseline,filter,workspace){
  if(resultsImpactMode==='drivers')return '';
  if(resultsImpactMode==='waste'){
@@ -233,33 +246,53 @@ function resultsProductDetail(period,baseline,filter,workspace){
   return resultsProductTable('Ejemplo ficticio para revisar cómo se ve la comparación.',
    ['Producto','Comparación','Período','Variación'],rows.map(([name,before,after])=>[name,clp(before),clp(after),resultsSigned(after-before)]),'');
  }
- const initial=ticket?resultsAverageTicket(baseline).count:1;
- const current=ticket?resultsAverageTicket(period).count:1;
- const before=resultsProducts(ticket?baseline.filter(line=>!line.credit):baseline);
- const after=resultsProducts(ticket?period.filter(line=>!line.credit):period);
- const rows=[...new Set([...before.keys(),...after.keys()])].map(code=>{
-  const name=after.get(code)?.name??before.get(code).name;
-  const previous=(before.get(code)?.amount??0)/Math.max(1,initial),now=(after.get(code)?.amount??0)/Math.max(1,current);
-  return {name,previous,now,delta:now-previous};
- }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
- return resultsProductTable(ticket?'Aporte en pesos por producto al promedio del ticket, dentro de los filtros actuales.':'Compara las ventas netas de cada producto entre ambos períodos.',
-  ['Producto','Comparación','Período','Variación'],rows.map(row=>[row.name,clp(row.previous),clp(row.now),resultsSigned(row.delta)]),'No hay productos para comparar.');
+ const rows=resultsProductDifferences(period,baseline,ticket).filter(row=>!resultsProductFocus||row.code===resultsProductFocus);
+ const description=ticket?'Aporte en pesos por producto al promedio del ticket, dentro de los filtros actuales.':'Compara las ventas netas de cada producto entre ambos períodos.';
+ return resultsProductTable(description,
+  ['Producto','Comparación','Período','Variación'],rows.map(row=>[row.name,clp(row.previous),clp(row.now),resultsSigned(row.delta)]),'No hay productos para comparar.')+
+  (resultsProductFocus?'<button type="button" class="btn" data-results-clear-product>Ver todos los productos de la categoría</button>':'');
 }
 
-function resultsHighlights(period,baseline,showBeverages){
- const older=resultsAverageTicket(baseline).value,newer=resultsAverageTicket(period).value;
- const drinks=lines=>lines.filter(line=>line.category==='Bebidas').reduce((sum,line)=>sum+line.amount,0);
- const ideas=[{kind:'ticket',topic:'El ticket promedio',before:older,after:newer,example:[5000,5600],action:'Ver qué productos explican el cambio'},
-  ...(showBeverages?[{kind:'beverages',topic:'Las ventas de bebidas',before:drinks(baseline),after:drinks(period),example:[100000,82000],action:'Comparar productos'}]:[])];
- return `<section class="card results-highlights"><h2>Cambios destacados</h2><div class="results-highlight-list">${ideas.map(idea=>{
-  const sample=!(idea.before>0)||idea.after===null;
-  const [before,after]=sample?idea.example:[idea.before,idea.after];
-  const variation=(after-before)/before*100;
-  const change=variation===0?'se mantuvo':(variation>0?'subió ':'bajó ')+resultsPercent.format(Math.abs(variation))+' %';
-  return `<article><strong>${idea.topic} ${change}</strong>${sample?' <small class="results-demo-tag">Ejemplo ficticio</small>':''}
-   <p>Pasó de ${clp(before)} a ${clp(after)}.</p>
-   <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-example="${sample?'yes':''}">${idea.action} →</button></article>`;
- }).join('')}</div></section>`;
+function resultsHighlights(period,baseline,category,current,comparison){
+ let ideas;
+ if(category){
+  const products=resultsProductDifferences(period,baseline);
+  const growth=products.find(row=>row.delta>0);
+  const decline=products.find(row=>row.delta<0);
+  const picks=[growth,decline].filter(Boolean);
+  for(const row of products){
+   if(picks.length>=2)break;
+   if(!picks.includes(row))picks.push(row);
+  }
+  ideas=picks.map(row=>({kind:'product',item:row.code,topic:row.name,before:row.previous,after:row.now,
+   context:row===growth?'Mayor alza en ventas':row===decline?'Mayor caída en ventas':'Otra variación en la categoría',action:'Ver comparación del producto'}));
+ }else{
+  const older=resultsAverageTicket(baseline).value,newer=resultsAverageTicket(period).value;
+  const names=[...new Set([...current.groups.keys(),...comparison.groups.keys()])];
+  const categoriesByChange=names.filter(name=>name!=='Sin clasificar').map(name=>{
+   const before=comparison.groups.get(name)??0,after=current.groups.get(name)??0;
+   return {name,before,after};
+  }).sort((a,b)=>Math.abs(b.after-b.before)-Math.abs(a.after-a.before)||a.name.localeCompare(b.name,'es-CL'));
+  const biggest=categoriesByChange[0];
+  ideas=[{kind:'ticket',topic:'El ticket promedio',before:older,after:newer,example:[5000,5600],action:'Ver qué productos explican el cambio'},
+   biggest?{kind:'category',item:biggest.name,topic:'Ventas de '+biggest.name,before:biggest.before,after:biggest.after,
+    context:'Mayor impacto por categoría',action:'Comparar productos'}:
+    {kind:'category',item:'Bebidas',topic:'Ventas de Bebidas',before:0,after:null,example:[100000,82000],action:'Comparar productos'}];
+ }
+ return `<section class="card results-highlights"><h2>Cambios destacados</h2>
+  ${ideas.length?`<div class="results-highlight-list">${ideas.map(idea=>{
+   const sample=Boolean(idea.example&&(!(idea.before>0)||idea.after===null));
+   const [before,after]=sample?idea.example:[idea.before,idea.after];
+   const delta=after-before;
+   const change=delta===0?'Sin variación':(delta>0?'↑ ':'↓ ')+
+    (before!==0?resultsPercent.format(Math.abs(delta/before)*100)+' %':resultsSigned(delta));
+   const direction=delta<0?'finance-negative':delta>0?'finance-positive':'';
+   return `<article>${idea.context?`<small class="results-highlight-context">${idea.context}</small>`:''}
+    <strong>${esc(idea.topic)}</strong> <strong class="${direction}">${change}</strong>${sample?' <small class="results-demo-tag">Ejemplo ficticio</small>':''}
+    <p>Pasó de ${clp(before)} a ${clp(after)}.${before===0&&delta!==0?' Sin ventas en la comparación.':''}</p>
+    <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-item="${esc(idea.item??'')}" data-results-example="${sample?'yes':''}">${idea.action} →</button></article>`;
+  }).join('')}</div>`:'<p>No hay ventas de productos para destacar en esta categoría.</p>'}
+  ${category&&ideas.length===1?'<p class="muted results-note">Solo hay un producto con ventas en los períodos elegidos.</p>':''}</section>`;
 }
 
 function resultsCash(from,to,source){
@@ -296,7 +329,7 @@ function finance(){
  if(!resultsFilters)setResultsMonth(resultsDemo?workspace.endMonth:today().slice(0,7));
  const {category,from,to,compareFrom,compareTo}=resultsFilters;
  const allLines=resultsSaleLines(workspace);
- const categoryOptions=[...new Set([...categories,...allLines.map(line=>line.category)])].sort((a,b)=>a.localeCompare(b,'es-CL'));
+ const categoryOptions=[...new Set([...categories,'Tickets',...allLines.map(line=>line.category)])].sort((a,b)=>a.localeCompare(b,'es-CL'));
  const lines=category?allLines.filter(line=>line.category===category):allLines;
  const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
@@ -327,7 +360,7 @@ function finance(){
    ${resultsMetric('Resultado operacional',current.profit,comparison.profit,'result')}
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
-  ${resultsHighlights(period,baseline,!category||category==='Bebidas')}
+  ${resultsHighlights(period,baseline,category,current,comparison)}
   <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>`;
 }
 
@@ -341,6 +374,7 @@ app.addEventListener('submit',event=>{
  }
  resultsFilters=values;
  resultsExample='';
+ resultsProductFocus='';
  render();
  app.querySelector('#results-filters button').focus();
 });
@@ -359,6 +393,7 @@ app.addEventListener('change',event=>{
  else if(id==='results-impact-mode'&&Object.hasOwn(resultsImpactModes,value)){
   resultsImpactMode=value;
   resultsExample='';
+  resultsProductFocus='';
  }else return;
  render();
  app.querySelector('#'+id).focus();
@@ -367,10 +402,12 @@ app.addEventListener('change',event=>{
 app.addEventListener('click',event=>{
  const button=event.target.closest('[data-results-highlight]');
  if(!button)return;
- const ticket=button.dataset.resultsHighlight==='ticket';
- resultsImpactMode=ticket?'ticket':'products';
- resultsExample=button.dataset.resultsExample==='yes'?(ticket?'ticket':'beverages'):'';
- if(!ticket&&!resultsExample)resultsFilters.category='Bebidas';
+ const kind=button.dataset.resultsHighlight;
+ const item=button.dataset.resultsItem;
+ resultsImpactMode=kind==='ticket'?'ticket':'products';
+ resultsExample=button.dataset.resultsExample==='yes'?(kind==='ticket'?'ticket':'beverages'):'';
+ resultsProductFocus=kind==='product'?item:'';
+ if(kind==='category'&&!resultsExample)resultsFilters.category=item;
  render();
  const panel=app.querySelector('#results-impact');
  panel.scrollIntoView({block:'start'});
@@ -391,6 +428,14 @@ app.addEventListener('click',event=>{
  resultsChartMode='monthly';
  resultsImpactMode='drivers';
  resultsExample='';
+ resultsProductFocus='';
  render();
  app.querySelector('[data-results-demo]').focus();
+});
+
+app.addEventListener('click',event=>{
+ if(!event.target.closest('[data-results-clear-product]'))return;
+ resultsProductFocus='';
+ render();
+ app.querySelector('#results-impact-mode').focus({preventScroll:true});
 });
