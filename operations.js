@@ -63,7 +63,6 @@ const sku = (key) => {
  const product = data.products.find(p => p.code === key.slice(4));
  return product && {name: product.name, price: productSalePrice(product), product};
 };
-const closedToday = () => data.closures.some(c => c.date === today());
 const settlementMethods = date => data.sales.some(sale => sale.date===date && sale.method==='Tarjeta')
  ? [...paymentMethods,'Tarjeta'] : paymentMethods;
 const sumSaleTotals = sales => sales.reduce((sum, sale) => sum + sale.total, 0);
@@ -88,9 +87,9 @@ function salesPage() {
  const date = today();
  const expected = expectedPayments(date);
  const total = Object.values(expected).reduce((sum, value) => sum + value, 0);
- const checkout = closedToday()
-  ? '<div class="card"><h2>Nueva venta</h2><p>La caja de hoy está cerrada.</p></div>'
-  : cashOpening(date)?saleWorkspace():`<div class="card"><h2>Nueva venta</h2><p>Registra el fondo inicial para empezar a vender.</p><button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button></div>`;
+ const checkout = activeCashOpening(date)?saleWorkspace():
+  `<section class="card"><h2>Nueva venta</h2><p>Abre un turno de caja para registrar ventas.</p>
+  <button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button></section>`;
  return heading('Ventas y caja', 'Registra ventas y cuadra el efectivo del turno.') +
   `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${cashOpeningPanel()}
@@ -149,7 +148,7 @@ function saleWorkspace() {
      <button type="button" class="btn pos-remove" data-remove-line="${index}" aria-label="Quitar ${name}">Quitar</button>
     </div></div></li>`;
   }).join('')}</ul>` : `<div class="pos-empty">${icon('ventas')}<strong>Tu carrito está vacío</strong><span>Elige un artículo para empezar.</span></div>`}
-  <form id="checkout" class="operation-form">
+  <form id="checkout" class="operation-form" data-cash-turn="${esc(activeCashOpening(today())?.id??'')}">
    <label>Tipo de documento <select name="documentType">${saleDocumentTypes.map(type => `<option ${type===saleDocumentType?'selected':''}>${type}</option>`).join('')}</select></label>
    ${isCredit?`<label>Venta original <select name="creditSource" required><option value="">Seleccionar venta</option>
     ${sources.map(sale=>`<option value="${esc(sale.id)}" ${creditSource===sale.id?'selected':''}>${esc(sale.date)} · ${esc(sale.lines.map(line=>line.name).join(', '))} · ${clp(sale.total)}</option>`).join('')}</select></label>
@@ -202,7 +201,7 @@ function registerCredit(form){
  const id=globalThis.crypto.randomUUID();
  const createdAt=new Date().toISOString();
  const date=today(new Date(createdAt));
- data.sales.push({id,date,createdAt,total:-sale.total,method:form.method,customer:sale.customer,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,total:-sale.total,method:form.method,customer:sale.customer,
   documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines,discountPercent:sale.discountPercent,discountAmount:sale.discountAmount});
  data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
  creditSource='';
@@ -212,8 +211,7 @@ function registerCredit(form){
 }
 
 function registerSale(form) {
- if (closedToday()) return 'La caja de hoy está cerrada.';
- if (!cashOpening(today())) return 'Abre la caja antes de registrar una venta.';
+ if (!activeCashOpening(today())) return 'Abre la caja antes de registrar una venta.';
  if(form.documentType==='Nota de crédito')return registerCredit(form);
  if (!cart.length || !paymentMethods.includes(form.method)) return 'Completa la venta.';
  const customer = data.customers.find(c => c.id === form.customer);
@@ -238,7 +236,7 @@ function registerSale(form) {
   return {name:item.name,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
    ...(item.product?{productCode:item.product.code}:{})};
  });
- data.sales.push({id,date,createdAt,total,method:form.method,discountPercent:percent,discountAmount:discount,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,total,method:form.method,discountPercent:percent,discountAmount:discount,
   documentType:saleDocumentTypes.includes(form.documentType)?form.documentType:'Boleta',customer:customer?.id,lines:saleLines});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  cart = [];
@@ -258,9 +256,14 @@ function operationSubmit(event) {
  if (id === 'checkout') {
   const displayedTotal=saleTotal();
   refreshStoredWorkspace();
-  message=f.documentType!=='Nota de crédito'&&saleTotal()!==displayedTotal
-   ?'Cambió el precio de un artículo en otra pestaña. Revisa el total antes de confirmar.'
-   :registerSale(f);
+  const active=activeCashOpening(today());
+  if(active&&(active.id??'')!==event.target.dataset.cashTurn){
+   message='El turno de caja cambió. Revisa el carrito antes de volver a confirmar.';
+  }else{
+   message=f.documentType!=='Nota de crédito'&&saleTotal()!==displayedTotal
+    ?'Cambió el precio de un artículo en otra pestaña. Revisa el total antes de confirmar.'
+    :registerSale(f);
+  }
  }
  if (id === 'add-customer' && f.name.trim()) {
   data.customers.push({id: globalThis.crypto.randomUUID(), name: f.name.trim(), passes: []});
@@ -274,7 +277,7 @@ function operationSubmit(event) {
 }
 
 function addSaleItem(key){
- if(closedToday()||saleDocumentType==='Nota de crédito')return false;
+ if(!activeCashOpening(today())||saleDocumentType==='Nota de crédito')return false;
  const item=sku(key);
  const line=cart.find(entry=>entry.key===key);
  const current=line?.qty??0;
