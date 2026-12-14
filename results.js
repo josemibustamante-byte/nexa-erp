@@ -244,14 +244,18 @@ function resultsProductDifferences(period,baseline,ticket=false){
  }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name,'es-CL'));
 }
 
+function resultsWasteRecords(workspace,filter){
+ const byCode=new Map(workspace.products.map(p=>[p.code,p.category]));
+ const byName=new Map();
+ for(const p of workspace.products)byName.set(p.name,byName.has(p.name)?null:p.category);
+ return (workspace.stockMovements??[]).filter(move=>move.type==='waste'&&move.date>=filter.from&&move.date<=filter.to&&
+   (!filter.category||(move.productCategory??(move.code?byCode.get(move.code):byName.get(move.product)))===filter.category));
+}
+
 function resultsProductDetail(period,baseline,filter,workspace){
  if(resultsImpactMode==='drivers')return '';
  if(resultsImpactMode==='waste'){
-  const byCode=new Map(workspace.products.map(p=>[p.code,p.category]));
-  const byName=new Map();
-  for(const p of workspace.products)byName.set(p.name,byName.has(p.name)?null:p.category);
-  const waste=(workspace.stockMovements??[]).filter(move=>move.type==='waste'&&move.date>=filter.from&&move.date<=filter.to&&
-   (!filter.category||(move.productCategory??(move.code?byCode.get(move.code):byName.get(move.product)))===filter.category));
+  const waste=resultsWasteRecords(workspace,filter);
   const units=waste.reduce((sum,move)=>sum+move.quantity,0);
   return resultsProductTable(`${units} unidades registradas como merma en el período principal.`,['Fecha','Producto','Unidades','Motivo'],
    [...waste].sort((a,b)=>b.date.localeCompare(a.date)).map(move=>[resultsDate(move.date),move.product,move.quantity,move.note||'—']),
@@ -316,6 +320,58 @@ function resultsHighlights(period,baseline,category,current,comparison){
     <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-item="${esc(idea.item??'')}" data-results-example="${sample?'yes':''}">${idea.action} →</button></article>`;
   }).join('')}</div>`:'<p>No hay ventas de productos para destacar en esta categoría.</p>'}
   ${category&&ideas.length===1?'<p class="muted results-note">Solo hay un producto con ventas en los períodos elegidos.</p>':''}</section>`;
+}
+
+function resultsImprovements(period,baseline,filter,workspace){
+ const proposals=[];
+ const products=workspace.products.filter(product=>!filter.category||product.category===filter.category);
+ const byCode=new Map(products.map(product=>[product.code,product]));
+ const soldNow=resultsProducts(period.filter(line=>!line.credit));
+ const soldBefore=resultsProducts(baseline.filter(line=>!line.credit));
+ const differences=resultsProductDifferences(period,baseline);
+ const waste=resultsWasteRecords(workspace,filter);
+ const wasteByProduct=new Map();
+ for(const move of waste){
+  const key=move.code??move.product;
+  const item=wasteByProduct.get(key)??{name:move.product,units:0};
+  item.units+=move.quantity;
+  wasteByProduct.set(key,item);
+ }
+ const largestWaste=[...wasteByProduct.values()].sort((a,b)=>b.units-a.units)[0];
+ if(largestWaste)proposals.push({
+  topic:'Reducir merma',name:largestWaste.name,evidence:`${largestWaste.units} unidades registradas como merma en el período actual.`,
+  action:'Revisa el motivo y la fecha de vencimiento. Si se repite, compra lotes más pequeños y exhibe primero las unidades aptas que vencen antes.',
+  target:'waste'
+ });
+ const unsold=products.filter(product=>!soldNow.has(product.code)&&(
+  product.stock>0&&(period.length>0||soldBefore.has(product.code))||
+  product.stock==null&&soldBefore.has(product.code)
+ )).sort((a,b)=>(soldBefore.get(b.code)?.units??0)-(soldBefore.get(a.code)?.units??0))[0];
+ if(unsold){
+  const previous=soldBefore.get(unsold.code)?.units??0;
+  proposals.push({topic:'Dar visibilidad',name:unsold.name,
+   evidence:previous?`De ${previous} unidades vendidas en el período comparado a 0 en el actual.`:'0 unidades vendidas en el período actual y stock disponible hoy.',
+   action:'Ponlo a la vista en el mostrador y mide si se vende durante la próxima semana. Si sigue sin salir, prueba un pack con un producto de mayor rotación.',
+   target:previous?'product':'',code:unsold.code});
+ }
+ const decline=differences.find(row=>row.previous>0&&row.delta<0&&row.code!==unsold?.code);
+ if(decline){
+  const product=byCode.get(decline.code);
+  const price=product?(product.price??productSalePrice(product)):null;
+  const floor=product&&Number.isFinite(product.cost)?Math.ceil(product.cost/.7):null;
+  const promotion=floor&&price>floor?
+   `Si pruebas un descuento, usa ${clp(floor)} como precio mínimo de referencia para conservar un margen del 30 % al costo actual.`:
+   floor?'Prioriza la exhibición o un pack y revisa el margen antes de descontar.':'Si haces un pack o descuento de prueba, calcula primero el margen con el costo vigente.';
+  proposals.push({topic:'Recuperar ventas',name:decline.name,
+   evidence:`Pasó de ${clp(decline.previous)} a ${clp(decline.now)} (${resultsVariation(decline.delta,decline.previous)}).`,
+   action:'Revisa si estuvo disponible y visible. '+promotion,target:'product',code:decline.code});
+ }
+ return `<section class="card operation-section results-improvements"><h2>Propuestas de mejora</h2>
+  <p class="muted">Acciones para probar según el período y la categoría seleccionados.${resultsDemo?' Basadas en datos ficticios.':''}</p>
+  ${proposals.length?`<div class="results-improvement-list">${proposals.map(proposal=>`<article>
+   <h3>${proposal.topic}</h3><strong>${esc(proposal.name)}</strong><p class="results-improvement-evidence">${esc(proposal.evidence)}</p>
+   <p>${esc(proposal.action)}</p>${proposal.target?`<button type="button" class="btn" data-results-highlight="${proposal.target}" data-results-item="${esc(proposal.code??'')}">${proposal.target==='waste'?'Ver mermas':'Ver comparación'} →</button>`:''}
+  </article>`).join('')}</div>`:'<p>No se detectaron caídas, productos sin ventas con stock disponible ni mermas para estos filtros.</p>'}</section>`;
 }
 
 function resultsCash(from,to,source){
@@ -384,7 +440,8 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,category,current,comparison)}
-  <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>`;
+  <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
+  ${resultsImprovements(period,baseline,resultsFilters,workspace)}`;
 }
 
 app.addEventListener('submit',event=>{
@@ -427,7 +484,7 @@ app.addEventListener('click',event=>{
  if(!button)return;
  const kind=button.dataset.resultsHighlight;
  const item=button.dataset.resultsItem;
- resultsImpactMode=kind==='ticket'?'ticket':'products';
+ resultsImpactMode=kind==='ticket'?'ticket':kind==='waste'?'waste':'products';
  resultsExample=button.dataset.resultsExample==='yes'?(kind==='ticket'?'ticket':'beverages'):'';
  resultsProductFocus=kind==='product'?item:'';
  if(kind==='category'&&!resultsExample)resultsFilters.category=item;

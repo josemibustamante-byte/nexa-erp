@@ -577,3 +577,9 @@ form[data-kind="stock"] textarea {
   .results-comparison-table th, .results-comparison-table td { padding: 6px 4px; font-size: 12px; }
 }
 .results-comparison-variation small { display: block; }
+
+.results-improvement-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); gap: 12px; }
+.results-improvement-list article { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #f8fbfd; }
+.results-improvement-list h3 { margin: 0 0 6px; font-size: 15px; }
+.results-improvement-list p { margin: 7px 0; }
+.results-improvement-evidence { color: #a32735; font-weight: 600; }
