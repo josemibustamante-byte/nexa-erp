@@ -107,12 +107,6 @@ function cashClosureDetails(closure,open=false){
  </details>`;
 }
 
-function cashClosureHistory(month){
- const closures=[...data.closures].filter(entry=>entry.date.startsWith(month+'-')).sort((a,b)=>b.date.localeCompare(a.date));
- return `<section class="card operation-section"><h2>Historial de cierres de caja</h2>
- ${closures.map(closure=>cashClosureDetails(closure)).join('')||'<p>Aún no hay cierres registrados para este mes.</p>'}</section>`;
-}
-
 const cashJournalExamples=[
  {date:'2026-12-10',opening:{date:'2026-12-10',createdAt:'2026-12-10T13:00:00Z',operator:'Camila (ejemplo)',total:50000},
   closure:{date:'2026-12-10',createdAt:'2026-12-10T23:00:00Z',operator:'Diego (ejemplo)',opening:50000,expected:{Efectivo:116000},counted:{Efectivo:116000}}},
@@ -143,6 +137,8 @@ function cashJournalPage(){
  return heading('Historial de aperturas y cierres','Revisa las jornadas registradas y descarga sus comprobantes.', '<a class="btn" href="#ventas">Volver a Ventas</a>')+
   `<section class="card"><div class="row cash-journal-counts"><strong>Aperturas: ${openings.length}</strong><strong>Cierres: ${data.closures.length}</strong></div>
   ${cashJournalTable(rows)}</section>
+  ${data.closures.length?`<details class="card operation-section"><summary>Detalle de cierres</summary>
+   ${rows.filter(row=>row.closure).map(row=>cashClosureDetails(row.closure)).join('')}</details>`:''}
   <details class="card operation-section" ${rows.length?'':'open'}><summary>Ejemplos ficticios</summary>
   <p>Datos de demostración para ver el formato del historial.</p>${cashJournalTable(cashJournalExamples,true)}</details>`;
 }

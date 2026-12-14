@@ -63,16 +63,30 @@ function resultsMetric(label,current,previous,kind='money'){
  return `<article class="card results-metric ${kind==='result'?'results-highlight':''}"><h2>${label}</h2><strong>${value}</strong><small>${change}</small></article>`;
 }
 
+function resultsVariation(amount,base){
+ if(!base)return 'Sin base de comparación';
+ const sign=amount>0?'+':amount<0?'−':'';
+ return sign+resultsPercent.format(Math.abs(amount/base)*100)+' %';
+}
+
 function resultsComparison(current,comparison){
  const names=[...new Set([...current.groups.keys(),...comparison.groups.keys()])].sort((a,b)=>a.localeCompare(b,'es-CL'));
- const deltas=names.map(name=>[name,(current.groups.get(name)??0)-(comparison.groups.get(name)??0)]);
+ const deltas=names.map(name=>{
+  const base=comparison.groups.get(name)??0;
+  return [name,(current.groups.get(name)??0)-base,base];
+ });
  const costDelta=comparison.cost-current.cost;
- const items=[...deltas.filter(([,amount])=>amount!==0),['Costo de inventario',costDelta]].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ const items=[...deltas.filter(([,amount])=>amount!==0),['Costo operacional',costDelta,comparison.cost]].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
  const impact=current.profit!==null&&comparison.profit!==null?current.profit-comparison.profit:null;
  return {
-  drivers:`<section class="card"><h2>Qué movió el resultado</h2><p class="muted">Cambio frente al período de comparación.</p>
-   <ul class="list results-drivers">${items.map(([name,amount])=>`<li class="between"><span>${esc(name)}</span><strong class="${amount<0?'finance-negative':'finance-positive'}">${resultsSigned(amount)}</strong></li>`).join('')}</ul>
-   <p class="between results-total"><strong>Impacto total</strong><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong></p></section>`,
+  drivers:`<section class="card"><h2>Qué movió el resultado</h2><p class="muted">Impacto en el resultado frente al período de comparación.</p>
+   <ul class="list results-drivers">${items.map(([name,amount,base])=>{
+    const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
+    return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
+     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base)}</small></span></li>`;
+   }).join('')}</ul>
+   <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
+    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit)}</small>`}</span></p></section>`,
   breakdown:`<section class="card"><h2>Ventas por línea de negocio</h2>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table>
    <thead><tr><th>Categoría o línea</th><th>Comparación</th><th>Período</th><th>Variación</th></tr></thead><tbody>
@@ -92,7 +106,7 @@ function resultsChart(lines,end){
  const values=series.flatMap(row=>[row.sales,row.cost,row.profit??0]);
  const max=Math.max(1,...values), min=Math.min(0,...values);
  const baseline=max/(max-min)*100;
- const labels=['Ventas','Costo de inventario','Resultado'];
+ const labels=['Ventas','Costo operacional','Resultado operacional'];
  return `<section class="card"><div class="between results-chart-head"><div><h2>Evolución mensual</h2><p class="muted">${financeLabel(series[0].month)} a ${resultsDate(end)}</p></div>
   <div class="row">${[6,12].map(span=>`<button type="button" class="btn ${span===resultsSpan?'selected':''}" data-results-span="${span}" aria-pressed="${span===resultsSpan}">${span} meses</button>`).join('')}</div></div>
   <div class="results-chart-scroll"><div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
@@ -141,14 +155,14 @@ function finance(){
  const month=to.slice(0,7);
  const showGoal=!category&&from===month+'-01'&&to===resultsMonthEnd(month);
  const notes=[
-  'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo considera solo productos de inventario vendidos.',
+  'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo operacional considera solo productos de inventario vendidos.',
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
   ...(current.unknown||comparison.unknown?['Hay líneas sin costo identificable. Se muestra el costo conocido y se omite el resultado del período incompleto.']:[])
  ];
- return heading('Resultados','Compara las ventas, el costo de inventario y el margen entre períodos.',
+ return heading('Resultados','Compara las ventas, el costo operacional y el margen entre períodos.',
   '<button class="btn" data-open="cash">Registrar movimiento de caja</button>')+
   `<form id="results-filters" class="card results-filters">
-  <label>Categoría <select name="category"><option value="">Todas las categorías</option>${categoryOptions.map(name=>`<option ${name===category?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
+  <fieldset><legend>Categoría</legend><select name="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categoryOptions.map(name=>`<option ${name===category?'selected':''}>${esc(name)}</option>`).join('')}</select></fieldset>
   <fieldset><legend>Período principal</legend><div class="row">
    ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
   <fieldset><legend>Comparar con</legend><div class="row">
@@ -158,11 +172,11 @@ function finance(){
   <p class="results-period muted"><strong>Período:</strong> ${resultsRange(from,to)} · <strong>Comparación:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}</p>
   <div class="cards results-kpis">
    ${resultsMetric('Ventas netas',current.sales,comparison.sales)}
-   ${resultsMetric('Costo de inventario',current.cost,comparison.cost)}
-   ${resultsMetric('Resultado de inventario',current.profit,comparison.profit,'result')}
+   ${resultsMetric('Costo operacional',current.cost,comparison.cost)}
+   ${resultsMetric('Resultado operacional',current.profit,comparison.profit,'result')}
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
-  <div class="results-grid">${resultsChart(lines,to)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to)}</div></div>`+cashClosureHistory(to.slice(0,7));
+  <div class="results-grid">${resultsChart(lines,to)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to)}</div></div>`;
 }
 
 app.addEventListener('submit',event=>{

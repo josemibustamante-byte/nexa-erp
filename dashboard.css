@@ -501,8 +501,8 @@ form[data-kind="stock"] textarea {
 
 .results-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
 .results-filters label { display: grid; gap: 4px; }
-.results-filters fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.results-filters legend { font-weight: 700; margin-bottom: 4px; }
+.results-filters fieldset { border: 1px solid #b9cbd8; border-radius: 12px; padding: 8px 12px 12px; margin: 0; min-width: 0; }
+.results-filters legend { font-weight: 700; padding: 0 5px; }
 #results-filter-error { color: #a32735; flex-basis: 100%; }
 #results-filter-error:empty { display: none; }
 .results-period, .results-note { margin: 11px 0; font-size: 13px; }
@@ -535,3 +535,7 @@ form[data-kind="stock"] textarea {
 }
 .results-side { display: grid; gap: 16px; min-width: 0; }
 .results-goal { width: 100%; accent-color: #078a81; margin-top: 10px; }
+
+.results-direction { display: inline-block; min-width: 1.4em; font-weight: 800; }
+.results-driver-value { display: grid; text-align: end; }
+.results-driver-value small { font-size: 12px; }
