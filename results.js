@@ -1,6 +1,8 @@
 'use strict';
 
 let resultsFilters;
+let resultsRecordedFilters;
+let resultsDemo=new URLSearchParams(location.search).get('demo')==='resultados';
 let resultsSpan=6;
 let resultsChartMode='monthly';
 let resultsImpactMode='drivers';
@@ -19,12 +21,12 @@ function setResultsMonth(month){
   compareFrom:previous+'-01',compareTo:resultsMonthEnd(previous)};
 }
 
-function resultsSaleLines(){
- const products=new Map(data.products.map(product=>[product.code,product]));
+function resultsSaleLines(workspace){
+ const products=new Map(workspace.products.map(product=>[product.code,product]));
  const byName=new Map();
- for(const product of data.products)byName.set(product.name,byName.has(product.name)?null:product);
+ for(const product of workspace.products)byName.set(product.name,byName.has(product.name)?null:product);
  const services=new Map(plans.map(plan=>[plan.name,plan.type==='Membresía'?'Membresías':'Entradas y pases']));
- return data.sales.filter(isRecordedSale).flatMap(sale=>{
+ return workspace.sales.filter(isRecordedSale).flatMap(sale=>{
   const credit=Boolean(sale.creditOf)||sale.documentType==='Nota de crédito'||sale.total<0;
   const time=sale.createdAt?new Date(sale.createdAt):null;
   const hour=time&&!Number.isNaN(time.getTime())?saleTime.format(time).slice(0,2):'';
@@ -126,7 +128,7 @@ function resultsChart(lines,end,period){
  const baseline=max/(max-min)*100;
  const labels=['Ventas','Costo operacional','Resultado operacional'];
  return `<section class="card"><div class="between results-chart-head"><div><h2>Evolución mensual</h2><p class="muted">${financeLabel(series[0].month)} a ${resultsDate(end)}</p></div>
-  <div class="row">${controls}${[6,12].map(span=>`<button type="button" class="btn ${span===resultsSpan?'selected':''}" data-results-span="${span}" aria-pressed="${span===resultsSpan}">${span} meses</button>`).join('')}</div></div>
+  <div class="row">${controls}${(resultsDemo?[6,12,24]:[6,12]).map(span=>`<button type="button" class="btn ${span===resultsSpan?'selected':''}" data-results-span="${span}" aria-pressed="${span===resultsSpan}">${span} meses</button>`).join('')}</div></div>
   <div class="results-chart-scroll"><div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
   ${series.map(row=>`<div class="results-chart-month"><div class="results-chart-bars">${[row.sales,row.cost,row.profit].map((value,index)=>{
    const height=Math.abs(value??0)/(max-min)*100;
@@ -189,13 +191,13 @@ function resultsProductTable(heading,columns,rows,empty){
   <tbody>${rows.map(row=>`<tr>${row.map(td).join('')}</tr>`).join('')||`<tr><td colspan="${columns.length}">${empty}</td></tr>`}</tbody></table></div>`;
 }
 
-function resultsProductDetail(period,baseline,filter){
+function resultsProductDetail(period,baseline,filter,workspace){
  if(resultsImpactMode==='drivers')return '';
  if(resultsImpactMode==='waste'){
-  const byCode=new Map(data.products.map(p=>[p.code,p.category]));
+  const byCode=new Map(workspace.products.map(p=>[p.code,p.category]));
   const byName=new Map();
-  for(const p of data.products)byName.set(p.name,byName.has(p.name)?null:p.category);
-  const waste=(data.stockMovements??[]).filter(move=>move.type==='waste'&&move.date>=filter.from&&move.date<=filter.to&&
+  for(const p of workspace.products)byName.set(p.name,byName.has(p.name)?null:p.category);
+  const waste=(workspace.stockMovements??[]).filter(move=>move.type==='waste'&&move.date>=filter.from&&move.date<=filter.to&&
    (!filter.category||(move.productCategory??(move.code?byCode.get(move.code):byName.get(move.product)))===filter.category));
   const units=waste.reduce((sum,move)=>sum+move.quantity,0);
   return resultsProductTable(`${units} unidades registradas como merma en el período principal.`,['Fecha','Producto','Unidades','Motivo'],
@@ -244,8 +246,8 @@ function resultsHighlights(period,baseline,showBeverages){
  }).join('')}</div></section>`;
 }
 
-function resultsCash(from,to){
- const movements=recordedCashMovements().filter(move=>move.date>=from&&move.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
+function resultsCash(from,to,source){
+ const movements=source.filter(move=>move.date>=from&&move.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
  const income=movements.reduce((sum,move)=>sum+Math.max(0,move.amount),0);
  const expenses=movements.reduce((sum,move)=>sum+Math.max(0,-move.amount),0);
  return `<section class="card" id="results-cash"><h2>Flujo de caja registrado</h2><p class="muted">Movimientos de todo el negocio en el período principal.</p>
@@ -266,15 +268,31 @@ function resultsGoal(sales){
   <progress class="results-goal" value="${Math.min(progress,1)}" max="1" aria-label="Avance de la meta de ventas"></progress></section>`;
 }
 
+function setResultsDemo(enabled){
+ resultsDemo=enabled;
+ const url=new URL(location.href);
+ if(enabled)url.searchParams.set('demo','resultados');
+ else url.searchParams.delete('demo');
+ history.replaceState(null,'',url);
+}
+
+function showRecordedResults(month){
+ if(resultsDemo)setResultsDemo(false);
+ if(resultsSpan===24)resultsSpan=12;
+ setResultsMonth(month);
+ resultsExample='';
+}
+
 function finance(){
- if(!resultsFilters)setResultsMonth(today().slice(0,7));
+ const workspace=resultsDemo?resultsDemoWorkspace():data;
+ if(!resultsFilters)setResultsMonth(resultsDemo?workspace.endMonth:today().slice(0,7));
  const {category,from,to,compareFrom,compareTo}=resultsFilters;
- const allLines=resultsSaleLines();
+ const allLines=resultsSaleLines(workspace);
  const categoryOptions=[...new Set([...categories,...allLines.map(line=>line.category)])].sort((a,b)=>a.localeCompare(b,'es-CL'));
  const lines=category?allLines.filter(line=>line.category===category):allLines;
  const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
- const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters));
+ const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace));
  const month=to.slice(0,7);
  const showGoal=!category&&from===month+'-01'&&to===resultsMonthEnd(month);
  const notes=[
@@ -283,8 +301,10 @@ function finance(){
   ...(current.unknown||comparison.unknown?['Hay líneas sin costo identificable. Se muestra el costo conocido y se omite el resultado del período incompleto.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo operacional y el margen entre períodos.',
-  '<button class="btn" data-open="cash">Registrar movimiento de caja</button>')+
-  `<form id="results-filters" class="card results-filters">
+  `<div class="row">${resultsDemo?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
+   <button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button></div>`)+
+  `${resultsDemo?`<div class="card results-demo-banner"><strong>Demostración · Datos ficticios</strong><span>${resultsRange(workspace.from,workspace.to)} · 24 meses completos</span></div>`:''}
+  <form id="results-filters" class="card results-filters">
   <fieldset><legend>Categoría</legend><select name="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categoryOptions.map(name=>`<option ${name===category?'selected':''}>${esc(name)}</option>`).join('')}</select></fieldset>
   <fieldset><legend>Período principal</legend><div class="row">
    ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
@@ -300,7 +320,7 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,!category||category==='Bebidas')}
-  <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to)}</div></div>`;
+  <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>`;
 }
 
 app.addEventListener('submit',event=>{
@@ -347,4 +367,21 @@ app.addEventListener('click',event=>{
  const panel=app.querySelector('#results-impact');
  panel.scrollIntoView({block:'start'});
  panel.querySelector('select').focus({preventScroll:true});
+});
+
+app.addEventListener('click',event=>{
+ if(!event.target.closest('[data-results-demo]'))return;
+ if(resultsDemo){
+  showRecordedResults(today().slice(0,7));
+  if(resultsRecordedFilters)resultsFilters=resultsRecordedFilters;
+ }else{
+  resultsRecordedFilters=resultsFilters;
+  setResultsDemo(true);
+  setResultsMonth(resultsDemoWorkspace().endMonth);
+ }
+ resultsChartMode='monthly';
+ resultsImpactMode='drivers';
+ resultsExample='';
+ render();
+ app.querySelector('[data-results-demo]').focus();
 });

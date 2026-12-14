@@ -409,7 +409,7 @@ function openNexaModule(link) {
  if (link.module==='ventas') {
   Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',method:'',recordedOnly:true});
  } else if (link.module==='finanzas') {
-  setResultsMonth(link.month);
+  showRecordedResults(link.month);
  } else if (link.module==='inventario') {
   query='';
   category='';
