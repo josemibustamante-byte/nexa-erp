@@ -89,6 +89,15 @@ function resultsVariation(amount,base,example){
  return sign+resultsPercent.format(percent)+' %'+(!base&&amount!==0?' · Ejemplo':'');
 }
 
+const resultsComparisonHead='<th>Período actual</th><th>Período comparado</th><th>Variación</th>';
+
+function resultsComparisonCells(now,previous){
+ const delta=now-previous;
+ const direction=delta>0?'finance-positive':delta<0?'finance-negative':'';
+ const percent=previous===0?'Sin base':resultsVariation(delta,previous);
+ return `${td(clp(now))}${td(clp(previous))}<td class="results-comparison-variation ${direction}"><strong>${resultsSigned(delta)}</strong><small>${percent}</small></td>`;
+}
+
 function resultsComparison(current,comparison,detail){
  const names=[...new Set([...current.groups.keys(),...comparison.groups.keys()])].sort((a,b)=>a.localeCompare(b,'es-CL'));
  const deltas=names.map(name=>{
@@ -111,10 +120,10 @@ function resultsComparison(current,comparison,detail){
     ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
   breakdown:`<section class="card"><h2>Ventas por línea de negocio</h2>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table>
-   <thead><tr><th>Categoría o línea</th><th>Comparación</th><th>Período</th><th>Variación</th></tr></thead><tbody>
-    ${deltas.map(([name,amount])=>`<tr>${td(name)}${td(clp(comparison.groups.get(name)??0))}${td(clp(current.groups.get(name)??0))}${td(resultsSigned(amount))}</tr>`).join('')||
+   <thead><tr><th>Categoría o línea</th>${resultsComparisonHead}</tr></thead><tbody>
+    ${deltas.map(([name])=>`<tr>${td(name)}${resultsComparisonCells(current.groups.get(name)??0,comparison.groups.get(name)??0)}</tr>`).join('')||
      '<tr><td colspan="4">No hay ventas para los filtros seleccionados.</td></tr>'}
-   </tbody><tfoot><tr><th scope="row">Total ventas</th>${td(clp(comparison.sales))}${td(clp(current.sales))}${td(resultsSigned(current.sales-comparison.sales))}</tr></tfoot></table></div></section>`
+   </tbody><tfoot><tr><th scope="row">Total ventas</th>${resultsComparisonCells(current.sales,comparison.sales)}</tr></tfoot></table></div></section>`
  };
 }
 
@@ -215,6 +224,13 @@ function resultsProductTable(heading,columns,rows,empty){
   <tbody>${rows.map(row=>`<tr>${row.map(td).join('')}</tr>`).join('')||`<tr><td colspan="${columns.length}">${empty}</td></tr>`}</tbody></table></div>`;
 }
 
+function resultsProductComparison(description,rows){
+ return `<p class="muted">${description}</p><div class="table-wrap" tabindex="0" role="region" aria-label="Comparación por producto"><table>
+  <thead><tr><th>Producto</th>${resultsComparisonHead}</tr></thead><tbody>
+  ${rows.map(row=>`<tr>${td(row.name)}${resultsComparisonCells(row.now,row.previous)}</tr>`).join('')||
+    '<tr><td colspan="4">No hay productos para comparar.</td></tr>'}</tbody></table></div>`;
+}
+
 function resultsProductDifferences(period,baseline,ticket=false){
  const initial=ticket?resultsAverageTicket(baseline).count:1;
  const current=ticket?resultsAverageTicket(period).count:1;
@@ -250,13 +266,12 @@ function resultsProductDetail(period,baseline,filter,workspace){
  if(resultsExample){
   const rows=ticket?[['Barra de proteína',1800,2150],['Agua mineral',1200,1450],['Otros artículos',2000,2000]]:
    [['Energética',60000,49200],['Agua mineral',40000,32800]];
-  return resultsProductTable('Ejemplo ficticio para revisar cómo se ve la comparación.',
-   ['Producto','Comparación','Período','Variación'],rows.map(([name,before,after])=>[name,clp(before),clp(after),resultsSigned(after-before)]),'');
+  return resultsProductComparison('Ejemplo ficticio para revisar cómo se ve la comparación.',
+   rows.map(([name,previous,now])=>({name,previous,now})));
  }
  const rows=resultsProductDifferences(period,baseline,ticket).filter(row=>!resultsProductFocus||row.code===resultsProductFocus);
  const description=ticket?'Aporte en pesos por producto al promedio del ticket, dentro de los filtros actuales.':'Compara las ventas netas de cada producto entre ambos períodos.';
- return resultsProductTable(description,
-  ['Producto','Comparación','Período','Variación'],rows.map(row=>[row.name,clp(row.previous),clp(row.now),resultsSigned(row.delta)]),'No hay productos para comparar.')+
+ return resultsProductComparison(description,rows)+
   (resultsProductFocus?'<button type="button" class="btn" data-results-clear-product>Ver todos los productos de la categoría</button>':'');
 }
 
@@ -354,13 +369,13 @@ function finance(){
   `${resultsDemo?`<div class="card results-demo-banner"><strong>Demostración · Datos ficticios</strong><span>${resultsRange(workspace.from,workspace.to)} · 24 meses completos</span></div>`:''}
   <form id="results-filters" class="card results-filters">
   <fieldset><legend>Categoría</legend><select name="category" aria-label="Categoría"><option value="">Todas las categorías</option>${categoryOptions.map(name=>`<option ${name===category?'selected':''}>${esc(name)}</option>`).join('')}</select></fieldset>
-  <fieldset><legend>Período principal</legend><div class="row">
+  <fieldset><legend>Período actual</legend><div class="row">
    ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
-  <fieldset><legend>Comparar con</legend><div class="row">
+  <fieldset><legend>Período comparado</legend><div class="row">
    ${field('Desde','compareFrom','date','value="'+esc(compareFrom)+'"')}${field('Hasta','compareTo','date','value="'+esc(compareTo)+'"')}</div></fieldset>
   <button class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
   </form>
-  <p class="results-period muted"><strong>Período:</strong> ${resultsRange(from,to)} · <strong>Comparación:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}</p>
+  <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}</p>
   <div class="cards results-kpis">
    ${resultsMetric('Ventas netas',current.sales,comparison.sales)}
    ${resultsMetric('Costo operacional',current.cost,comparison.cost)}
