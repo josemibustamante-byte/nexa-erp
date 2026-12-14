@@ -440,7 +440,7 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,category,current,comparison)}
-  <div class="results-grid">${resultsChart(lines,to,period)}${drivers}${breakdown}<div class="results-side">${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
+  <div class="results-grid"><div class="results-stack">${resultsChart(lines,to,period)}${breakdown}</div><div class="results-stack">${drivers}${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
   ${resultsImprovements(period,baseline,resultsFilters,workspace)}`;
 }
 

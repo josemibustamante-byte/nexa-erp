@@ -533,7 +533,7 @@ form[data-kind="stock"] textarea {
  .results-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .results-grid { grid-template-columns: minmax(0,1fr); }
 }
-.results-side { display: grid; gap: 16px; min-width: 0; }
+.results-stack { display: grid; gap: 16px; min-width: 0; }
 .results-goal { width: 100%; accent-color: #078a81; margin-top: 10px; }
 
 .results-direction { display: inline-block; min-width: 1.4em; font-weight: 800; }
