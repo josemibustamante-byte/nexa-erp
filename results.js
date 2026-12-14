@@ -2,7 +2,9 @@
 
 let resultsFilters;
 let resultsRecordedFilters;
-let resultsDemo=new URLSearchParams(location.search).get('demo')==='resultados';
+const resultsViewPreference='nexa-results-view';
+let resultsDemo=true;
+try{resultsDemo=sessionStorage.getItem(resultsViewPreference)!=='recorded';}catch{}
 let resultsSpan=6;
 let resultsChartMode='monthly';
 let resultsImpactMode='drivers';
@@ -268,16 +270,8 @@ function resultsGoal(sales){
   <progress class="results-goal" value="${Math.min(progress,1)}" max="1" aria-label="Avance de la meta de ventas"></progress></section>`;
 }
 
-function setResultsDemo(enabled){
- resultsDemo=enabled;
- const url=new URL(location.href);
- if(enabled)url.searchParams.set('demo','resultados');
- else url.searchParams.delete('demo');
- history.replaceState(null,'',url);
-}
-
 function showRecordedResults(month){
- if(resultsDemo)setResultsDemo(false);
+ resultsDemo=false;
  if(resultsSpan===24)resultsSpan=12;
  setResultsMonth(month);
  resultsExample='';
@@ -376,9 +370,10 @@ app.addEventListener('click',event=>{
   if(resultsRecordedFilters)resultsFilters=resultsRecordedFilters;
  }else{
   resultsRecordedFilters=resultsFilters;
-  setResultsDemo(true);
+  resultsDemo=true;
   setResultsMonth(resultsDemoWorkspace().endMonth);
  }
+ try{sessionStorage.setItem(resultsViewPreference,resultsDemo?'demo':'recorded');}catch{}
  resultsChartMode='monthly';
  resultsImpactMode='drivers';
  resultsExample='';
