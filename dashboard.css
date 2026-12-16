@@ -547,7 +547,20 @@ form[data-kind="stock"] textarea {
 .results-filters fieldset { min-height: 92px; }
 .results-filters fieldset .row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .results-filters fieldset input, .results-filters fieldset select { width: 100%; min-width: 0; }
-.results-filters fieldset:first-child select { margin-top: 24px; }
+ .results-classification { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 8px; }
+.results-classification label, .results-report label { display: grid; gap: 4px; min-width: 0; }
+.results-classification input, .results-classification select { width: 100%; min-width: 0; }
+.results-comparison-grid { align-items: stretch; margin-top: 16px; }
+.results-comparison-grid > .card, .results-report { min-width: 0; }
+.results-separator { border: 0; border-top: 1px solid var(--border); margin: 24px 0 16px; }
+.results-reports { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 16px 0; }
+.results-report:last-child { grid-column: 1 / -1; }
+.results-report form { display: grid; gap: 10px; margin: 12px 0 16px; }
+.results-report fieldset { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.results-report legend { font-weight: 700; padding: 0 5px; }
+.results-goal-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); gap: 8px; margin-top: 12px; }
+.results-goal-kpis > div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+@media (max-width: 850px) { .results-reports { grid-template-columns: minmax(0,1fr); } }
 .results-filters > button { align-self: end; justify-self: start; }
 @media (max-width: 1260px) {
  .results-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }
