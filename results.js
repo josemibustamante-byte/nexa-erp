@@ -322,7 +322,7 @@ function resultsHighlights(period,baseline,category,current,comparison){
   ${category&&ideas.length===1?'<p class="muted results-note">Solo hay un producto con ventas en los períodos elegidos.</p>':''}</section>`;
 }
 
-function resultsImprovements(period,baseline,filter,workspace){
+function resultsImprovementProposals(period,baseline,filter,workspace){
  const products=workspace.products.filter(product=>!filter.category||product.category===filter.category);
  const byCode=new Map(products.map(product=>[product.code,product]));
  const soldNow=resultsProducts(period.filter(line=>!line.credit));
@@ -365,7 +365,10 @@ function resultsImprovements(period,baseline,filter,workspace){
    action:'Revisa si estuvo disponible y visible. '+promotion,target:'product',code:decline.code};
  });
  const groups=[wasteProposals,visibilityProposals,salesProposals];
- const proposals=[...groups.map(group=>group[0]).filter(Boolean),...groups.flatMap(group=>group.slice(1))].slice(0,4);
+ return [...groups.map(group=>group[0]).filter(Boolean),...groups.flatMap(group=>group.slice(1))].slice(0,4);
+}
+
+function resultsImprovements(proposals){
  return `<section class="card results-improvements"><h2>Propuestas de mejora</h2>
   <p class="muted">Acciones para probar según el período y la categoría seleccionados.${resultsDemo?' Basadas en datos ficticios.':''}</p>
   ${proposals.length?`<div class="results-improvement-list">${proposals.map(proposal=>`<article>
@@ -403,15 +406,21 @@ function showRecordedResults(month){
  resultsExample='';
 }
 
-function finance(){
+function resultsContext(){
  const workspace=resultsDemo?resultsDemoWorkspace():data;
  if(!resultsFilters)setResultsMonth(resultsDemo?workspace.endMonth:today().slice(0,7));
  const {category,from,to,compareFrom,compareTo}=resultsFilters;
  const allLines=resultsSaleLines(workspace);
- const categoryOptions=[...new Set([...categories,'Tickets',...allLines.map(line=>line.category)])].sort((a,b)=>a.localeCompare(b,'es-CL'));
  const lines=category?allLines.filter(line=>line.category===category):allLines;
- const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
+ return {workspace,allLines,lines,period,baseline};
+}
+
+function finance(){
+ const {workspace,allLines,lines,period,baseline}=resultsContext();
+ const {category,from,to,compareFrom,compareTo}=resultsFilters;
+ const categoryOptions=[...new Set([...categories,'Tickets',...allLines.map(line=>line.category)])].sort((a,b)=>a.localeCompare(b,'es-CL'));
+ const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace));
  const month=to.slice(0,7);
  const showGoal=!category&&from===month+'-01'&&to===resultsMonthEnd(month);
@@ -440,7 +449,7 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,category,current,comparison)}
-  <div class="results-grid"><div class="results-stack">${resultsChart(lines,to,period)}${resultsImprovements(period,baseline,resultsFilters,workspace)}</div><div class="results-stack">${drivers}${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
+  <div class="results-grid"><div class="results-stack">${resultsChart(lines,to,period)}${resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace))}</div><div class="results-stack">${drivers}${showGoal?resultsGoal(current.sales):''}${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}</div></div>
   ${breakdown}`;
 }
 

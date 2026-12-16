@@ -219,8 +219,9 @@ th { color: #3f5669; }
 .home-sales-row .product-name { font-size: 14px; }
 .home-overview .alert-stack { gap: 6px; }
 .home-overview .alert-item { padding: 8px; }
-.home-overview .task-summary { gap: 11px; }
-.home-overview .task-summary .list li { padding: 5px 0; }
+.home-improvements .list { margin-top: 8px; }
+.home-improvements .list li { padding: 8px 0; overflow-wrap: anywhere; }
+.home-improvements .list small { display: block; margin-top: 3px; }
 .home-assistant { align-self: stretch; display: flex; flex-direction: column; overflow: hidden; padding: 0; border-color: #c0e4e3; background: #f1f6f8; }
 .home-assistant-main { padding: 24px 17px 18px; background: radial-gradient(ellipse at 25% 0%, #075962, transparent 70%), #091c30; }
 .home-assistant-main > .icon { width: 39px; height: 39px; }
