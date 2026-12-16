@@ -1,5 +1,7 @@
 'use strict';
 
+const cashShifts={am:'Turno AM',pm:'Turno PM',single:'Turno único'};
+const cashShiftLabel=shift=>Object.hasOwn(cashShifts,shift)?cashShifts[shift]:'Sin turno registrado';
 const cashDenominations=[20000,10000,5000,2000,1000,500,100,50,10,5,1];
 const cashOpening=date=>(data.cashOpenings??[]).findLast(entry=>entry.date===date);
 const cashClosureFor=(date,turnId)=>data.closures.findLast(entry=>entry.date===date&&(entry.cashTurnId??'')===(turnId??''));
@@ -44,7 +46,7 @@ function cashOpeningPanel(){
  const date=today(),opening=cashOpening(date);
  return `<section id="cash-opening" class="card cash-panel"><div class="between cash-panel-heading">
  <div><h2>Apertura de caja</h2>
- ${opening?`<p>${cashDate(date)} · ${cashTime(opening)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</p>`:
+ ${opening?`<p>${cashDate(date)} · ${cashTime(opening)} · ${cashShiftLabel(opening.shift)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</p>`:
   `<p>${cashDate(date)} · ${cashClosureFor(date)?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
  <div class="row">
   ${opening?cashReportButton('apertura',opening):''}
@@ -69,8 +71,8 @@ function cashDifference(amount){
 function cashClosingPanel(){
  const date=today(),opening=cashOpening(date),closure=cashClosureFor(date,opening?.id);
  return `<section id="cash-closing" class="card operation-section cash-panel"><div class="between cash-panel-heading">
- <div><h2>Cierre de caja</h2><p>${closure?`Cerrada · ${cashTime(closure)}${closure.operator?' · '+esc(closure.operator):''} · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}`:
-  activeCashOpening(date)?'Cuenta el efectivo para cerrar la caja.':'Disponible después de abrir la caja.'}</p></div>
+ <div><h2>Cierre de caja</h2><p>${closure?`Cerrada · ${cashShiftLabel(closure.shift??opening?.shift)} · ${cashTime(closure)}${closure.operator?' · '+esc(closure.operator):''} · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}`:
+  activeCashOpening(date)?cashShiftLabel(opening.shift)+' · Cuenta el efectivo para cerrar la caja.':'Disponible después de abrir la caja.'}</p></div>
  ${closure?cashReportButton('cierre',closure):`<button type="button" class="btn primary" data-close-cash-panel ${activeCashOpening(date)?'':'disabled'}>Cerrar caja</button>`}
  </div></section>`;
 }
@@ -87,6 +89,9 @@ function openCashCounter(kind){
   <form id="${opening?'open-cash':'close-cash'}" class="operation-form" data-expected-cash="${expected}" data-cash-turn="${esc(active?.id??'')}" data-cash-date="${date}">
    <p>${cashDate(date)}. La hora se registra al guardar.</p>
    <label>Responsable<input name="operator" maxlength="80" required autocomplete="name"></label>
+   ${opening?`<fieldset class="cash-shift"><legend>Turno</legend><div class="row">
+    ${Object.entries(cashShifts).map(([value,label])=>`<label><input type="radio" name="shift" value="${value}" required> ${label}</label>`).join('')}
+   </div></fieldset>`:`<p>${cashShiftLabel(active.shift)}</p>`}
    ${cashCounter(opening?'Fondo inicial':'Efectivo contado')}
    ${opening?'':`<p>Efectivo esperado: <strong data-cash-expected>${clp(expected)}</strong> · <span data-cash-difference role="status">${cashDifference(-expected)}</span></p>`}
    <p data-cash-form-message role="alert"></p>
@@ -108,21 +113,21 @@ function cashClosureDetails(closure,open=false){
 }
 
 const cashJournalExamples=[
- {date:'2026-12-10',opening:{date:'2026-12-10',createdAt:'2026-12-10T13:00:00Z',operator:'Camila (ejemplo)',total:50000},
+ {date:'2026-12-10',opening:{date:'2026-12-10',createdAt:'2026-12-10T13:00:00Z',operator:'Camila (ejemplo)',shift:'am',total:50000},
   closure:{date:'2026-12-10',createdAt:'2026-12-10T23:00:00Z',operator:'Diego (ejemplo)',opening:50000,expected:{Efectivo:116000},counted:{Efectivo:116000}}},
- {date:'2026-12-09',opening:{date:'2026-12-09',createdAt:'2026-12-09T13:15:00Z',operator:'Diego (ejemplo)',total:40000},
+ {date:'2026-12-09',opening:{date:'2026-12-09',createdAt:'2026-12-09T13:15:00Z',operator:'Diego (ejemplo)',shift:'single',total:40000},
   closure:{date:'2026-12-09',createdAt:'2026-12-09T23:10:00Z',operator:'Camila (ejemplo)',opening:40000,expected:{Efectivo:87500},counted:{Efectivo:87000}}}
 ];
 
 function cashJournalTable(rows,examples=false){
  return `<div class="table-wrap" tabindex="0" role="region" aria-label="${examples?'Ejemplos ficticios':'Historial de aperturas y cierres'}"><table>
-  <thead><tr><th>Fecha</th><th>Abrió</th><th>Hora de apertura</th><th>Fondo inicial</th><th>Cerró</th><th>Hora de cierre</th><th>Efectivo contado</th><th>Diferencia en efectivo</th>${examples?'':'<th>Comprobantes</th>'}</tr></thead>
-  <tbody>${rows.map(({date,opening,closure})=>`<tr>${td(cashDate(date))}${td(opening?.operator??'—')}${td(cashTime(opening))}
+  <thead><tr><th>Fecha</th><th>Turno</th><th>Abrió</th><th>Hora de apertura</th><th>Fondo inicial</th><th>Cerró</th><th>Hora de cierre</th><th>Efectivo contado</th><th>Diferencia en efectivo</th>${examples?'':'<th>Comprobantes</th>'}</tr></thead>
+  <tbody>${rows.map(({date,opening,closure})=>`<tr>${td(cashDate(date))}${td(cashShiftLabel(opening?.shift??closure?.shift))}${td(opening?.operator??'—')}${td(cashTime(opening))}
    ${td(opening?clp(opening.total):'—')}${td(closure?.operator??(closure?'—':'Sin cierre'))}${td(cashTime(closure))}
    ${td(closure?clp(closure.counted.Efectivo):'—')}${td(closure?clp(closure.counted.Efectivo-closure.expected.Efectivo):'—')}
    ${examples?'':`<td><div class="row">${opening?cashReportButton('apertura',opening,'Apertura'):''}
    ${closure?cashReportButton('cierre',closure,'Cierre'):''}</div></td>`}</tr>`).join('')||
-   '<tr><td colspan="9">Aún no hay aperturas ni cierres registrados.</td></tr>'}</tbody></table></div>`;
+   '<tr><td colspan="10">Aún no hay aperturas ni cierres registrados.</td></tr>'}</tbody></table></div>`;
 }
 
 function cashJournalPage(){
@@ -136,6 +141,7 @@ function cashJournalPage(){
   (b.opening?.createdAt??b.closure?.createdAt??'').localeCompare(a.opening?.createdAt??a.closure?.createdAt??''));
  return heading('Historial de aperturas y cierres','Revisa las jornadas registradas y descarga sus comprobantes.', '<a class="btn" href="#ventas">Volver a Ventas</a>')+
   `<section class="card"><div class="row cash-journal-counts"><strong>Aperturas: ${openings.length}</strong><strong>Cierres: ${data.closures.length}</strong></div>
+  <p class="muted">Historial guardado en este navegador.</p>
   ${cashJournalTable(rows)}</section>
   ${data.closures.length?`<details class="card operation-section"><summary>Detalle de cierres</summary>
    ${rows.filter(row=>row.closure).map(row=>cashClosureDetails(row.closure)).join('')}</details>`:''}
@@ -147,7 +153,7 @@ function cashReportImage(kind,entry){
  const opening=kind==='apertura';
  const title=opening?'Apertura de caja':'Cierre de caja';
  const difference=opening?0:entry.counted.Efectivo-entry.expected.Efectivo;
- const rows=[['Fecha',cashDate(entry.date)],['Hora',cashTime(entry)],['Responsable',entry.operator??'—'],
+ const rows=[['Fecha',cashDate(entry.date)],['Hora',cashTime(entry)],['Responsable',entry.operator??'—'],['Turno',cashShiftLabel(entry.shift)],
   ...(opening?[['Fondo inicial',clp(entry.total)]]:[
    ...(entry.opening==null?[]:[['Fondo inicial',clp(entry.opening)]]),
    ['Efectivo esperado',clp(entry.expected.Efectivo)],['Efectivo contado',clp(entry.counted.Efectivo)],
@@ -242,8 +248,9 @@ document.addEventListener('submit',event=>{
  if(opening){
   if(activeCashOpening(date))return notify('Ya hay un turno abierto.');
   const includeEarlierSales=!cashOpening(date)&&!data.closures.some(closure=>closure.date===date);
-  entry={id:crypto.randomUUID(),date,createdAt,operator,includeEarlierSales,...count};
-  (data.cashOpenings??=[]).push(entry);
+  const shift=form.elements.shift.value;
+  if(!Object.hasOwn(cashShifts,shift))return notify('Selecciona el turno.');
+  entry={id:crypto.randomUUID(),date,createdAt,operator,shift,includeEarlierSales,...count};
  }else{
   const active=activeCashOpening(date);
   if(!active||(active.id??'')!==form.dataset.cashTurn)return notify('El turno cambió. Cierra y vuelve a abrir el contador.');
@@ -257,11 +264,19 @@ document.addEventListener('submit',event=>{
   }
   const counted={Efectivo:count.total};
   const difference=counted.Efectivo-expected.Efectivo;
-  entry={date,createdAt,operator,cashTurnId:active.id,opening:active.total,expected,counted,difference,denominations:count.denominations};
-  data.closures.push(entry);
+  entry={date,createdAt,operator,shift:active.shift,cashTurnId:active.id,opening:active.total,expected,counted,difference,denominations:count.denominations};
+ }
+ const records=opening?(data.cashOpenings??=[]):data.closures;
+ const wasInMemory=changesOnlyInMemory;
+ records.push(entry);
+ const savedMessage=save();
+ if(changesOnlyInMemory){
+  records.pop();
+  changesOnlyInMemory=wasInMemory;
+  return notify('El navegador no pudo guardar el registro. El conteo sigue aquí. Vuelve a intentar para dejarlo en el historial.');
  }
  form.closest('dialog').close();
- message=save();
+ message=savedMessage;
  render();
  showCashReport(opening?'apertura':'cierre',entry);
 });

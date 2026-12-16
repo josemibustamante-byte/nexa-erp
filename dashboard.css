@@ -463,6 +463,9 @@ form[data-kind="stock"] textarea {
 .kardex-table th:first-child, .kardex-table td:first-child:not([colspan]) { text-align: left; }
 .kardex-table .kardex-loss { color: #a32735; font-weight: 700; }
 
+.cash-shift { min-width: 0; border: 1px solid var(--border); border-radius: 8px; }
+.operation-form .cash-shift label { display: flex; align-items: center; padding: 5px; cursor: pointer; }
+.cash-shift input { width: auto; accent-color: var(--teal); }
 .cash-counter input { width: 128px; }
 
 .cash-panel { margin-bottom: 16px; scroll-margin-top: 16px; }
