@@ -110,20 +110,20 @@ function resultsComparison(current,comparison,detail){
  return {
   drivers:`<section class="card" id="results-impact"><div class="between results-chart-head"><h2>Qué movió el resultado</h2>
    ${resultsModeSelect('results-impact-mode','Ver análisis',resultsImpactModes,resultsImpactMode)}</div>
-   ${resultsImpactMode==='drivers'?`<p class="muted">Impacto en el resultado frente al período de comparación.</p>
-   <ul class="list results-drivers">${items.map(([name,amount,base],index)=>{
+   ${resultsImpactMode==='drivers'?`<p class="muted">Hasta cinco cambios con mayor impacto. El total considera todos los cambios.</p>
+   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base],index)=>{
     const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
     return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
      <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base,[12.5,8.4,19.2,6.3,4.8][index%5])}</small></span></li>`;
    }).join('')}</ul>
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
     ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
-  breakdown:`<section class="card operation-section"><h2>Ventas por línea de negocio</h2>
+  breakdown:`<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}><summary>Ventas por línea de negocio</summary>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
    ${resultsComparisonHead('Categoría o línea')}<tbody>
     ${deltas.map(([name])=>`<tr>${td(name)}${resultsComparisonCells(current.groups.get(name)??0,comparison.groups.get(name)??0)}</tr>`).join('')||
      '<tr><td colspan="4">No hay ventas para los filtros seleccionados.</td></tr>'}
-   </tbody><tfoot><tr><th scope="row">Total ventas</th>${resultsComparisonCells(current.sales,comparison.sales)}</tr></tfoot></table></div></section>`
+   </tbody><tfoot><tr><th scope="row">Total ventas</th>${resultsComparisonCells(current.sales,comparison.sales)}</tr></tfoot></table></div></details>`
  };
 }
 
@@ -163,7 +163,7 @@ function resultsBarChart(series,labels,keys,id,{variation=false}={}){
    }).join('')}</div><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></div>`).join('')}
   </div></div>
   <div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
-  <details class="operation-section" id="${id}-figures" ${app.querySelector('#'+id+'-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
+  <details class="operation-section" id="${id}-figures" ${(app.querySelector('#'+id+'-figures')?.open??(id==='comparison'))?'open':''}><summary>Ver cifras del gráfico</summary>
    <div class="table-wrap"><table><thead><tr><th>Intervalo</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
    <tbody>${series.map(row=>`<tr>${td(row.fullLabel)}${keys.map(key=>variation&&row.previous?resultsChartCell(row,row.previous,key):td(row[key]===null?'Sin datos':clp(row[key]))).join('')}</tr>`).join('')}</tbody>
    </table></div></details>`;
@@ -257,7 +257,11 @@ function resultsReportPanel(kind,allLines,catalog,month){
  const state=resultsReportFilters[kind]??={month,span:kind==='monthly'?'6':'1',category:'',product:'',
   from:month+'-01',to:resultsMonthEnd(month),mode:'daily'};
  const spans=kind==='goal'?[1,6,12]:[1,6,12,24];
- return `<section class="card results-report"><h2>${resultsReports[kind]}</h2>
+ const heading=`<h2>${resultsReports[kind]}</h2>`;
+ const panel=kind==='goal'?
+  `<details id="results-goal-panel" class="card results-report" ${app.querySelector('#results-goal-panel')?.open?'open':''}><summary>${resultsReports[kind]}</summary>`:
+  `<section class="card results-report">${heading}`;
+ return `${panel}
   <form data-results-report="${kind}">
    <fieldset><legend>Período</legend><div class="results-classification">
    ${field('Mes','month','month','value="'+esc(state.month)+'"')}
@@ -267,7 +271,7 @@ function resultsReportPanel(kind,allLines,catalog,month){
    </div></fieldset>
    ${kind==='analysis'?resultsModeSelect('results-analysis-mode','Agrupar ventas',resultsChartModes,state.mode):''}
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
-  </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div></section>`;
+  </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
 
 const resultsInRange=(lines,from,to)=>lines.filter(line=>line.date>=from&&line.date<=to);
@@ -347,7 +351,7 @@ function resultsProductDetail(period,baseline,filter,workspace){
  }
  const rows=resultsProductDifferences(period,baseline,ticket).filter(row=>!resultsProductFocus||row.code===resultsProductFocus);
  const description=ticket?'Aporte en pesos por producto al promedio del ticket, dentro de los filtros actuales.':'Compara las ventas netas de cada producto entre ambos períodos.';
- return resultsProductComparison(description,rows)+
+ return resultsProductComparison(rows.length>5?description+' Se muestran los cinco productos con mayor variación absoluta.':description,rows.slice(0,5))+
   (resultsProductFocus?'<button type="button" class="btn" data-results-clear-product>Ver todos los productos de la categoría</button>':'');
 }
 
@@ -513,7 +517,6 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${resultsHighlights(period,baseline,category,current,comparison)}
-  ${breakdown}
   <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
@@ -524,7 +527,8 @@ function finance(){
   <hr class="results-separator">
   ${resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace))}
   <div class="results-reports">${Object.keys(resultsReports).map(kind=>resultsReportPanel(kind,allLines,catalog,resultsDemo?workspace.endMonth:today().slice(0,7))).join('')}</div>
-  ${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}`;
+  ${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}
+  ${breakdown}`;
 }
 
 app.addEventListener('submit',event=>{

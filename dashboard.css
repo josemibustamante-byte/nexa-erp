@@ -600,3 +600,7 @@ form[data-kind="stock"] textarea {
 .results-improvement-list h3 { margin: 0 0 6px; font-size: 15px; }
 .results-improvement-list p { margin: 7px 0; }
 .results-improvement-evidence { color: #a32735; font-weight: 600; }
+
+.results-comparison-grid .results-chart-bars { height: 136px; }
+.results-comparison-grid .results-drivers li { padding-block: 6px; }
+#results-business-lines > .table-wrap { margin-top: 12px; }
