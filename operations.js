@@ -56,6 +56,15 @@ let saleCustomer = '';
 let saleMethod = '';
 let saleDiscount=0;
 let saleDocumentType = 'Boleta';
+let saleSeller = '';
+function saleSellers(){
+ const known=sharedMember?['José Miguel','Pato',sharedMember.display_name]:team;
+ return [...new Set([...known,...(data.cashOpenings??[]).map(entry=>entry.operator),...data.sales.flatMap(sale=>[sale.seller,sale.operator])].filter(Boolean))]
+  .sort((a,b)=>a.localeCompare(b,'es-CL'));
+}
+function selectedSaleSeller(){
+ return saleSeller||sharedMember?.display_name||activeCashOpening(today())?.operator||'';
+}
 let creditSource = '';
 const normalizeSaleText = (value) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const sku = (key) => {
@@ -149,7 +158,11 @@ function saleWorkspace() {
     </div></div></li>`;
   }).join('')}</ul>` : `<div class="pos-empty">${icon('ventas')}<strong>Tu carrito está vacío</strong><span>Elige un artículo para empezar.</span></div>`}
   <form id="checkout" class="operation-form" data-cash-turn="${esc(activeCashOpening(today())?.id??'')}">
+   <div class="checkout-document-seller">
    <label>Tipo de documento <select name="documentType">${saleDocumentTypes.map(type => `<option ${type===saleDocumentType?'selected':''}>${type}</option>`).join('')}</select></label>
+   <label>Vendedor <select name="seller" required><option value="">Selecciona vendedor</option>
+    ${saleSellers().map(name=>`<option ${name===selectedSaleSeller()?'selected':''}>${esc(name)}</option>`).join('')}
+   </select></label></div>
    ${isCredit?`<label>Venta original <select name="creditSource" required><option value="">Seleccionar venta</option>
     ${sources.map(sale=>`<option value="${esc(sale.id)}" ${creditSource===sale.id?'selected':''}>${esc(sale.date)} · ${esc(sale.lines.map(line=>line.name).join(', '))} · ${clp(sale.total)}</option>`).join('')}</select></label>
     <small>Registra el ajuste completo. Devuelve stock o ajusta pases por separado si corresponde.</small>`:''}
@@ -201,7 +214,7 @@ async function registerCredit(form){
  const id=globalThis.crypto.randomUUID();
  const createdAt=new Date().toISOString();
  const date=today(new Date(createdAt));
- data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,total:-sale.total,method:form.method,customer:sale.customer,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,seller:form.seller,total:-sale.total,method:form.method,customer:sale.customer,
   documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines,discountPercent:sale.discountPercent,discountAmount:sale.discountAmount});
  data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
  const saved=await save();
@@ -213,6 +226,7 @@ async function registerCredit(form){
 
 async function registerSale(form) {
  if (!activeCashOpening(today())) return 'Abre la caja antes de registrar una venta.';
+ if(!saleSellers().includes(form.seller))return 'Selecciona el vendedor.';
  if(form.documentType==='Nota de crédito')return registerCredit(form);
  if (!cart.length || !paymentMethods.includes(form.method)) return 'Completa la venta.';
  const customer = data.customers.find(c => c.id === form.customer);
@@ -234,10 +248,10 @@ async function registerSale(form) {
  const saleLines=lines.map(({item,qty})=>{
   const previousDiscount=saleDiscountAmount(runningSubtotal,percent);
   runningSubtotal+=item.price*qty;
-  return {name:item.name,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
+  return {name:item.name,code:item.product?.code??item.code,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
    ...(item.product?{productCode:item.product.code,productCategory:item.product.category,unitCost:item.product.cost}:{})};
  });
- data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,total,method:form.method,discountPercent:percent,discountAmount:discount,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,seller:form.seller,total,method:form.method,discountPercent:percent,discountAmount:discount,
   documentType:saleDocumentTypes.includes(form.documentType)?form.documentType:'Boleta',customer:customer?.id,lines:saleLines});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
  const saved=await save();
@@ -380,6 +394,7 @@ app.addEventListener('input',event=>{
 });
 app.addEventListener('change', event => {
  if (event.target.form?.id !== 'checkout') return;
+ if (event.target.name === 'seller') saleSeller = event.target.value;
  if (event.target.name === 'customer') saleCustomer = event.target.value;
  if(event.target.name==='documentType'||event.target.name==='creditSource'){
   const name=event.target.name;

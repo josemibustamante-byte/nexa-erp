@@ -50,7 +50,7 @@ function cashOpeningPanel(){
   `<p>${cashDate(date)} · ${cashClosureFor(date)?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
  <div class="row">
   ${opening?cashReportButton('apertura',opening):''}
-  ${activeCashOpening(date)?'':'<button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button>'}
+  ${activeCashOpening(date)?'<button type="button" class="btn cash-close-action" data-close-cash-panel>Cierre de caja</button>':'<button type="button" class="btn cash-open-action" data-open-cash-panel>Apertura de caja</button>'}
   <a class="btn" href="#ventas/historial">Historial de aperturas y cierres</a>
  </div></div></section>`;
 }
@@ -73,7 +73,7 @@ function cashClosingPanel(){
  return `<section id="cash-closing" class="card operation-section cash-panel"><div class="between cash-panel-heading">
  <div><h2>Cierre de caja</h2><p>${closure?`Cerrada · ${cashShiftLabel(closure.shift??opening?.shift)} · ${cashTime(closure)}${closure.operator?' · '+esc(closure.operator):''} · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}`:
   activeCashOpening(date)?cashShiftLabel(opening.shift)+' · Cuenta el efectivo para cerrar la caja.':'Disponible después de abrir la caja.'}</p></div>
- ${closure?cashReportButton('cierre',closure):`<button type="button" class="btn primary" data-close-cash-panel ${activeCashOpening(date)?'':'disabled'}>Cerrar caja</button>`}
+ ${closure?cashReportButton('cierre',closure):`<button type="button" class="btn cash-close-action" data-close-cash-panel ${activeCashOpening(date)?'':'disabled'}>Cerrar caja</button>`}
  </div></section>`;
 }
 

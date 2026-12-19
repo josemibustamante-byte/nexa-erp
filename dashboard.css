@@ -604,3 +604,19 @@ form[data-kind="stock"] textarea {
 .results-comparison-grid .results-chart-bars { height: 136px; }
 .results-comparison-grid .results-drivers li { padding-block: 6px; }
 #results-business-lines > .table-wrap { margin-top: 12px; }
+
+.home-overview .card { border-color: #27966e; }
+.home-metric-link { color: var(--ink); }
+.home-metric-link:hover, .home-metric-link:focus-visible { background: #effbf5; }
+.home-overview .home-improvements .list li {
+ border: 1px solid #27966e;
+ border-radius: 8px;
+ padding: 8px 10px;
+ margin-bottom: 6px;
+ background: #fff5df;
+}
+.checkout-document-seller { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.checkout-document-seller select { width: 100%; min-width: 0; }
+.btn.cash-open-action { background: #137a48; border-color: #137a48; color: white; }
+.btn.cash-close-action { background: #b42335; border-color: #b42335; color: white; }
+#sales-history, #results-cash, #results-goal-panel { scroll-margin-top: 16px; }

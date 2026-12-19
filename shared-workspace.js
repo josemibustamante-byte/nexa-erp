@@ -64,7 +64,7 @@ async function loadSharedMember(session){
  showRecordedResults(today().slice(0,7));
  document.querySelector('#nexa-ai-launch').hidden=false;
  render();
- scrollCashSection();
+ scrollWorkspaceSection({reload:performance.getEntriesByType('navigation')[0]?.type==='reload'});
 }
 
 async function saveSharedWorkspace(){
@@ -134,6 +134,7 @@ document.addEventListener('click',async event=>{
   sharedReady=true;
   document.querySelector('#nexa-ai-launch').hidden=false;
   render();
+  scrollWorkspaceSection();
  }
  const exit=event.target.closest('[data-shared-exit]');
  if(!exit)return;

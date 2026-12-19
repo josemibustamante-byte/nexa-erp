@@ -3,7 +3,7 @@
 const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
 const saleTime=new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
-const historyFilters={from:'',to:'',type:'',query:'',method:'',recordedOnly:false};
+const historyFilters={from:today(),to:today(),type:'',query:'',method:'',recordedOnly:false};
 const documentDb=new Promise((resolve,reject)=>{
  const request=indexedDB.open('nexa-sale-documents',1);
  request.onupgradeneeded=()=>request.result.createObjectStore('documents',{keyPath:'saleId'});
@@ -31,10 +31,12 @@ function saleDiscountDetail(sale){
 function salesHistoryRows(){
  const {from,to,type,query,method}=historyFilters;
  if(from&&to&&from>to)return '<tr><td colspan="6">La fecha inicial debe ser anterior o igual a la final.</td></tr>';
+ const term=normalizeSaleText(query);
  const matches=[...data.sales].reverse().filter(sale=>{
   const documentType=saleDocumentFiles.get(sale.id)?.type??sale.documentType;
   return (!historyFilters.recordedOnly||isRecordedSale(sale))&&(!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&(!method||method===sale.method)&&
-   (!query||sale.lines.some(line=>normalizeSaleText(line.name).includes(normalizeSaleText(query))));
+   (!term||sale.lines.some(line=>normalizeSaleText(line.name).includes(term)||
+    [line.productCode,line.code].some(code=>code&&normalizeSaleText(code).includes(term))));
  }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
  return matches.map(sale=>{
   const file=saleDocumentFiles.get(sale.id);
@@ -42,7 +44,7 @@ function salesHistoryRows(){
   const detail=sale.lines.map(line=>line.qty+' × '+line.name).join(', ');
   const type=file?.type??sale.documentType??'Sin clasificar';
   const discount=saleDiscountDetail(sale);
-  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td><td>${esc(detail)}${sale.operator?`<br><small>Registró ${esc(sale.operator)}</small>`:''}${discount?`<br><small>${esc(discount)}</small>`:''}</td>${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
+  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td><td>${esc(detail)}${sale.operator?`<br><small>Registró ${esc(sale.operator)}</small>`:''}${sale.seller?`<br><small>Vendedor: ${esc(sale.seller)}</small>`:''}${discount?`<br><small>${esc(discount)}</small>`:''}</td>${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
    <div class="row sale-document-actions"><button class="btn" data-document-view="${id}">Ver</button>
    <button class="btn" data-document-download="${id}">Descargar</button></div></td></tr>`;
  }).join('')||'<tr><td colspan="6">No encontramos ventas con esos filtros.</td></tr>';
@@ -50,14 +52,14 @@ function salesHistoryRows(){
 
 function salesHistory(){
  const methods=[...new Set([...paymentMethods,...data.sales.map(sale=>sale.method).filter(Boolean)])];
- return `<section class="card operation-section"><h2>Ventas registradas</h2>
+ return `<section id="sales-history" class="card operation-section"><h2>Ventas registradas</h2>
   <form id="sales-history-filters" class="sales-history-filters">
    <label>Desde <input type="date" name="from" value="${esc(historyFilters.from)}"></label>
    <label>Hasta <input type="date" name="to" value="${esc(historyFilters.to)}"></label>
    <label>Tipo de documento <select name="type"><option value="">Todos</option>${saleDocumentTypes.map(type=>`<option ${type===historyFilters.type?'selected':''}>${type}</option>`).join('')}</select></label>
-   <label>Buscar producto <input type="search" name="query" value="${esc(historyFilters.query)}" placeholder="Ej. Entrada diaria"></label>
+   <label>Buscar producto <input type="search" name="query" value="${esc(historyFilters.query)}" placeholder="Nombre o código"></label>
    <label>Forma de pago <select name="method"><option value="">Todas</option>${methods.map(method=>`<option ${method===historyFilters.method?'selected':''}>${esc(method)}</option>`).join('')}</select></label>
-   <button type="button" class="btn" data-history-today>Hoy</button>
+   <button type="submit" class="btn primary">Aplicar filtros</button>
    <button type="reset" class="btn">Limpiar</button>
    ${historyFilters.recordedOnly?'<small>Sin registros de ejemplo</small>':''}
   </form>
@@ -141,11 +143,6 @@ function showSaleDocument(action,id){
  dialog.showModal();
 }
 
-app.addEventListener('input',event=>{
- if(event.target.form?.id!=='sales-history-filters')return;
- historyFilters[event.target.name]=event.target.value;
- refreshSalesHistory();
-});
 app.addEventListener('reset',event=>{
  if(event.target.id!=='sales-history-filters')return;
  event.preventDefault();
@@ -167,16 +164,13 @@ app.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(!button)return;
  const d=button.dataset;
- if(d.historyToday!==undefined){
-  const form=button.form;
-  historyFilters.from=form.elements.from.value=today();
-  historyFilters.to=form.elements.to.value=today();
-  refreshSalesHistory();
- }
  if(d.documentClose!==undefined)button.closest('dialog').close();
  if(d.documentView)showSaleDocument('view',d.documentView);
  if(d.documentDownload)showSaleDocument('download',d.documentDownload);
 });
 app.addEventListener('submit',event=>{
- if(event.target.id==='sales-history-filters')event.preventDefault();
+ if(event.target.id!=='sales-history-filters')return;
+ event.preventDefault();
+ Object.assign(historyFilters,Object.fromEntries(new FormData(event.target)));
+ refreshSalesHistory();
 });
