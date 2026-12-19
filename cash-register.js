@@ -57,7 +57,7 @@ function cashOpeningPanel(){
  ${active?`<p>${cashDate(date)} · ${cashTime(active)} · ${cashShiftLabel(active.shift)} · ${esc(active.operator)}</p>`:
   `<p>${cashDate(date)} · ${latestClosure?'Caja cerrada':'Pendiente de apertura'}</p>`}
  ${latestClosure?`<p><strong>Último cierre</strong> · ${cashDate(latestClosure.date)} · ${cashTime(latestClosure)}
-  ${latestClosure.operator?' · '+esc(latestClosure.operator):''}${latestClosure.counted?.Efectivo!=null?' · Efectivo contado '+clp(latestClosure.counted.Efectivo):''}</p>`:''}</div>
+  ${latestClosure.operator?' · '+esc(latestClosure.operator):''}</p>`:''}</div>
  <div class="row cash-opening-history">
   ${active?'<button type="button" class="btn cash-close-action" data-close-cash-panel>Cierre de caja</button>':'<button type="button" class="btn cash-open-action" data-open-cash-panel>Apertura de caja</button>'}
   ${opening?cashReportButton('apertura',opening,'Comprobante de apertura'):''}
