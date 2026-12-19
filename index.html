@@ -106,7 +106,7 @@ const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
 const modules={inicio:'Inicio',ventas:'Ventas',agenda:'Agenda y pedidos',inventario:'Inventario',finanzas:'Resultados',clientes:'Clientes',clases:'Clases',tareas:'Tareas',alertas:'Alertas',asistente:'Asistente IA'};
-const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros'];
+const categories=['Bebidas','Snacks','Equipamiento','Merchandising','Limpieza','Otros','Abarrotes','Lácteos y huevos','Panadería','Congelados','Cuidado personal'];
 let page='inicio', range='Hoy', message='', query='', category='', inventoryRiskOnly=false, inventoryStockFilter='';
 const inventoryStockState=product=>product.stock===0?'empty':product.stock<product.min?'low':'available';
 const stockRisk=(products=data.products)=>products.filter(p=>inventoryStockState(p)!=='available');
@@ -352,7 +352,8 @@ app.addEventListener('change',async e=>{
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0);scrollCashSection()});
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="shared-workspace.js?v=1"></script>
+<script src="minimarket-catalog.js?v=1"></script>
+<script src="shared-workspace.js?v=2"></script>
 <script src="sales-documents.js?v=shared-29"></script>
 <script src="nexa-ai.js?v=11"></script>
 <script src="inventory-receipts.js?v=7"></script>

@@ -55,6 +55,11 @@ async function loadSharedMember(session){
  }
  applySharedWorkspace(await readSharedWorkspace());
  sharedMember=member;
+ try{
+  await loadMinimarketCatalog();
+ }catch(error){
+  if(!data.minimarketCatalogLoaded)message='El catálogo de minimarket quedó pendiente. Vuelve a ingresar para reintentar la carga.';
+ }
  sharedReady=true;
  showRecordedResults(today().slice(0,7));
  document.querySelector('#nexa-ai-launch').hidden=false;
