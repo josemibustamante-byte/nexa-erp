@@ -8,6 +8,14 @@ const orderDialog=document.querySelector('#order-dialog');
 let orderView='list';
 let orderQuery='';
 let orderStageFilter='';
+let orderMetricFilter='';
+const orderMetrics={
+ active:{label:'Pedidos activos',icon:'agenda',matches:order=>!finishedOrder(order)},
+ working:{label:'En trabajo',icon:'tareas',stage:'working',matches:order=>order.stage==='working'},
+ today:{label:'Entregas para hoy',icon:'agenda',matches:(order,date)=>!finishedOrder(order)&&order.due===date},
+ overdue:{label:'Entregas vencidas',icon:'alertas',matches:(order,date)=>!finishedOrder(order)&&Boolean(order.due)&&order.due<date},
+ cancelled:{label:'Pedidos cancelados',icon:'alertas',stage:'cancelled',matches:order=>order.stage==='cancelled'}
+};
 
 function orderStatus(order){
  return `<span class="order-status order-stage-${esc(order.stage)}">${esc(orderStages[order.stage])}</span>`;
@@ -16,13 +24,14 @@ function orderStatus(order){
 function ordersPage(){
  const orders=data.orders??[];
  const now=today();
- const pending=orders.filter(order=>!finishedOrder(order));
  return heading('Agenda y pedidos','Organiza fechas de trabajo y entrega, y sigue el avance de cada pedido.',
   '<button type="button" class="btn primary" data-order-create>+ Nuevo pedido</button>')+
-  `<div class="cards orders-metrics">${metric('Pedidos activos',pending.length,'agenda')}
-   ${metric('En trabajo',pending.filter(order=>order.stage==='working').length,'tareas')}
-   ${metric('Entregas para hoy',pending.filter(order=>order.due===now).length,'agenda')}
-   ${metric('Entregas vencidas',pending.filter(order=>order.due&&order.due<now).length,'alertas')}</div>
+  `<div class="cards orders-metrics" role="group" aria-label="Filtros rápidos de pedidos">
+   ${Object.entries(orderMetrics).map(([key,definition])=>`<button type="button" class="card metric order-metric"
+    data-order-metric="${key}" aria-controls="orders-results" aria-pressed="${orderMetricFilter===key}">
+    ${icon(definition.icon)}<span>${definition.label}</span>
+    <strong>${orders.filter(order=>definition.matches(order,now)).length}</strong>
+   </button>`).join('')}</div>
   <section class="card orders-board">
    <div class="row orders-tabs" aria-label="Vista de pedidos">
     <button type="button" class="btn ${orderView==='list'?'selected':''}" data-order-view="list" aria-pressed="${orderView==='list'}">Pedidos</button>
@@ -42,8 +51,11 @@ function orderStageOptions(selected){
 
 function orderResults(){
  const term=normalizeSaleText(orderQuery);
+ const date=today();
+ const metric=orderMetrics[orderMetricFilter];
  const orders=(data.orders??[]).filter(order=>
-  (!orderStageFilter||order.stage===orderStageFilter)&&normalizeSaleText(order.title+' '+order.customer).includes(term));
+  (!metric||metric.matches(order,date))&&(!orderStageFilter||order.stage===orderStageFilter)&&
+  normalizeSaleText(order.title+' '+order.customer).includes(term));
  if(!orders.length)return `<p role="status">${data.orders?.length?'No hay pedidos que coincidan con los filtros.':'Aún no hay pedidos. Crea uno para empezar.'}</p>`;
  if(orderView==='agenda')return orderAgenda(orders);
  const rows=[...orders].sort((a,b)=>b.received.localeCompare(a.received)||b.createdAt.localeCompare(a.createdAt));
@@ -105,6 +117,15 @@ function openOrderDialog(id){
 app.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(!button)return;
+ const metric=button.dataset.orderMetric;
+ if(Object.hasOwn(orderMetrics,metric)){
+  orderMetricFilter=orderMetricFilter===metric?'':metric;
+  orderStageFilter=orderMetrics[orderMetricFilter]?.stage??'';
+  orderView='list';
+  render();
+  app.querySelector('[data-order-metric="'+metric+'"]').focus();
+  return;
+ }
  if(button.hasAttribute('data-order-create'))openOrderDialog();
  if(button.dataset.orderId)openOrderDialog(button.dataset.orderId);
  if(button.dataset.orderView){
@@ -123,7 +144,9 @@ app.addEventListener('input',event=>{
 app.addEventListener('change',event=>{
  if(event.target.id!=='order-stage-filter')return;
  orderStageFilter=event.target.value;
- app.querySelector('#orders-results').innerHTML=orderResults();
+ orderMetricFilter='';
+ render();
+ app.querySelector('#order-stage-filter').focus();
 });
 
 orderDialog.addEventListener('click',event=>{if(event.target.closest('[data-order-close]'))orderDialog.close()});
@@ -161,6 +184,7 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
   orders.push({...values,id:crypto.randomUUID(),createdAt:at,history:[{at,label:'Pedido creado · '+orderStages[values.stage]}]});
   orderQuery='';
   orderStageFilter='';
+  orderMetricFilter='';
  }
  message=(id?'Pedido actualizado. ':'Pedido creado. ')+await save();
  orderDialog.close();
