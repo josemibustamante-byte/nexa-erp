@@ -38,7 +38,7 @@ function ordersPage(){
     <button type="button" class="btn ${orderView==='agenda'?'selected':''}" data-order-view="agenda" aria-pressed="${orderView==='agenda'}">Agenda</button>
    </div>
    <div class="row orders-filters">
-    <label>Buscar pedido <input id="order-search" type="search" value="${esc(orderQuery)}" placeholder="Pedido o cliente" aria-controls="orders-results"></label>
+    <label>Buscar pedido <input id="order-search" type="search" value="${esc(orderQuery)}" placeholder="Pedido, cliente o producto" aria-controls="orders-results"></label>
     <label>Etapa <select id="order-stage-filter"><option value="">Todas las etapas</option>${orderStageOptions(orderStageFilter)}</select></label>
    </div>
    <div id="orders-results">${orderResults()}</div>
@@ -55,16 +55,35 @@ function orderResults(){
  const metric=orderMetrics[orderMetricFilter];
  const orders=(data.orders??[]).filter(order=>
   (!metric||metric.matches(order,date))&&(!orderStageFilter||order.stage===orderStageFilter)&&
-  normalizeSaleText(order.title+' '+order.customer).includes(term));
+  normalizeSaleText([order.title,order.customer,...(order.items??[]).map(item=>item.name)].join(' ')).includes(term));
  if(!orders.length)return `<p role="status">${data.orders?.length?'No hay pedidos que coincidan con los filtros.':'Aún no hay pedidos. Crea uno para empezar.'}</p>`;
  if(orderView==='agenda')return orderAgenda(orders);
+ const expanded=new Set([...app.querySelectorAll('.order-breakdown[open]')].map(detail=>detail.dataset.orderBreakdown));
  const rows=[...orders].sort((a,b)=>b.received.localeCompare(a.received)||b.createdAt.localeCompare(a.createdAt));
  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Listado de pedidos"><table class="orders-table">
   <thead><tr><th>Pedido</th><th>Cliente</th><th>Recibido</th><th>Inicio previsto</th><th>Entrega</th><th>Etapa</th><th>Detalle</th></tr></thead>
-  <tbody>${rows.map(order=>`<tr><td><strong>${esc(order.title)}</strong></td>${td(order.customer||'—')}${td(orderDate(order.received))}
+  <tbody>${rows.map(order=>`<tr><td>${orderBreakdown(order,expanded.has(order.id))}</td>${td(order.customer||'—')}${td(orderDate(order.received))}
    ${td(orderDate(order.start))}<td class="${order.due&&order.due<today()&&!finishedOrder(order)?'order-overdue':''}">${orderDate(order.due)}</td>
    <td>${orderStatus(order)}</td><td><button type="button" class="btn" data-order-id="${esc(order.id)}" aria-label="Ver pedido ${esc(order.title)}">Ver pedido</button></td></tr>`).join('')}</tbody>
  </table></div>`;
+}
+
+function orderBreakdown(order,open){
+ const items=order.items??[];
+ return `<details class="order-breakdown" data-order-breakdown="${esc(order.id)}" ${open?'open':''}>
+  <summary><strong>${esc(order.title)}</strong></summary>
+  ${items.length?`<ul>${items.map(item=>`<li>${esc(item.quantity)} × ${esc(item.name)}</li>`).join('')}</ul>`:
+   '<p>Sin productos registrados.</p>'}
+  ${order.description?`<p class="muted">${esc(order.description)}</p>`:''}
+ </details>`;
+}
+
+function orderItemFields(item={name:'',quantity:1}){
+ return `<div class="order-item-line">
+  <label>Producto <input name="itemName" maxlength="100" placeholder="Ej. Set Orbe" value="${esc(item.name)}"></label>
+  <label>Cantidad <input type="number" name="itemQuantity" inputmode="numeric" min="1" max="9999" step="1" value="${esc(item.quantity)}"></label>
+  <button type="button" class="btn" data-order-remove-item aria-label="Quitar producto">×</button>
+ </div>`;
 }
 
 function orderAgenda(orders){
@@ -105,6 +124,11 @@ function openOrderDialog(id){
     <label>Entrega prevista <input name="due" type="date" value="${esc(order?.due??'')}"></label>
     <label>Etapa <select name="stage" required>${orderStageOptions(order?.stage??'received')}</select></label>
    </div>
+   <fieldset class="order-items">
+    <legend>Productos del pedido</legend>
+    <div data-order-items>${order?.items?.length?order.items.map(orderItemFields).join(''):orderItemFields()}</div>
+    <button type="button" class="btn" data-order-add-item>+ Agregar producto</button>
+   </fieldset>
    <label>Detalle del pedido <textarea name="description" rows="3" maxlength="500">${esc(order?.description??'')}</textarea></label>
    ${order?'<label>Nota para el historial (opcional) <textarea name="historyNote" rows="2" maxlength="300"></textarea></label>':''}
    <div data-order-error role="alert"></div>
@@ -149,7 +173,22 @@ app.addEventListener('change',event=>{
  app.querySelector('#order-stage-filter').focus();
 });
 
-orderDialog.addEventListener('click',event=>{if(event.target.closest('[data-order-close]'))orderDialog.close()});
+orderDialog.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.hasAttribute('data-order-close'))orderDialog.close();
+ const items=orderDialog.querySelector('[data-order-items]');
+ if(button.hasAttribute('data-order-add-item')){
+  items.insertAdjacentHTML('beforeend',orderItemFields());
+  items.lastElementChild.querySelector('[name=itemName]').focus();
+ }
+ if(button.hasAttribute('data-order-remove-item')){
+  const line=button.closest('.order-item-line');
+  const next=line.nextElementSibling??line.previousElementSibling;
+  line.remove();
+  (next?.querySelector('[name=itemName]')??orderDialog.querySelector('[data-order-add-item]')).focus();
+ }
+});
 
 orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
  const form=event.target;
@@ -157,7 +196,16 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
  event.preventDefault();
  const f=Object.fromEntries(new FormData(form));
  const error=text=>{orderDialog.querySelector('[data-order-error]').textContent=text};
- const values={title:f.title.trim(),customer:f.customer.trim(),received:f.received,start:f.start,due:f.due,stage:f.stage,description:f.description.trim()};
+ const items=[];
+ for(const line of form.querySelectorAll('.order-item-line')){
+  const name=line.querySelector('[name=itemName]').value.trim();
+  const quantity=line.querySelector('[name=itemQuantity]').valueAsNumber;
+  if(!name&&quantity===1)continue;
+  if(!name||!Number.isInteger(quantity)||quantity<1||quantity>9999)
+   return error('Completa el nombre y la cantidad de cada producto o quita la línea.');
+  items.push({name,quantity});
+ }
+ const values={items,title:f.title.trim(),customer:f.customer.trim(),received:f.received,start:f.start,due:f.due,stage:f.stage,description:f.description.trim()};
  if(!values.title)return error('Escribe el nombre del pedido.');
  if(!Object.hasOwn(orderStages,values.stage))return error('Elige una etapa del pedido.');
  if((values.start&&values.start<values.received)||(values.due&&values.due<(values.start||values.received)))
@@ -176,6 +224,7 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
    if(current[key]!==values[key])changes.push(labels[key]+': '+orderDate(current[key])+' → '+orderDate(values[key]));
   }
   if(current.title!==values.title||current.customer!==values.customer||current.description!==values.description)changes.push('Datos del pedido actualizados');
+  if(JSON.stringify(current.items??[])!==JSON.stringify(items))changes.push('Productos del pedido actualizados');
   const note=f.historyNote.trim();
   if(!changes.length&&!note)return error('Haz un cambio o escribe una nota para guardar.');
   current.history.push({at,label:changes.join(' · ')||'Nota de seguimiento',note});
