@@ -17,6 +17,21 @@ const orderMetrics={
  cancelled:{label:'Pedidos cancelados',icon:'alertas',stage:'cancelled',matches:order=>order.stage==='cancelled'}
 };
 
+function orderNumberLabel(order){
+ return Number.isSafeInteger(order.number)&&order.number>0?'P-'+String(order.number).padStart(3,'0'):'';
+}
+
+function orderDisplayName(order){
+ return [orderNumberLabel(order),order.title].filter(Boolean).join(' · ')||order.customer||'Pedido';
+}
+
+function assignOrderNumbers(orders){
+ let last=orders.reduce((max,order)=>orderNumberLabel(order)?Math.max(max,order.number):max,0);
+ const pending=orders.filter(order=>!orderNumberLabel(order)).sort((a,b)=>
+  (a.createdAt??a.received??'').localeCompare(b.createdAt??b.received??'')||a.id.localeCompare(b.id));
+ for(const order of pending)order.number=++last;
+}
+
 function orderStatus(order){
  return `<span class="order-status order-stage-${esc(order.stage)}">${esc(orderStages[order.stage])}</span>`;
 }
@@ -38,7 +53,7 @@ function ordersPage(){
     <button type="button" class="btn ${orderView==='agenda'?'selected':''}" data-order-view="agenda" aria-pressed="${orderView==='agenda'}">Agenda</button>
    </div>
    <div class="row orders-filters">
-    <label>Buscar pedido <input id="order-search" type="search" value="${esc(orderQuery)}" placeholder="Pedido, cliente o producto" aria-controls="orders-results"></label>
+    <label>Buscar pedido <input id="order-search" type="search" value="${esc(orderQuery)}" placeholder="N.º, pedido, cliente o producto" aria-controls="orders-results"></label>
     <label>Etapa <select id="order-stage-filter"><option value="">Todas las etapas</option>${orderStageOptions(orderStageFilter)}</select></label>
    </div>
    <div id="orders-results">${orderResults()}</div>
@@ -55,7 +70,7 @@ function orderResults(){
  const metric=orderMetrics[orderMetricFilter];
  const orders=(data.orders??[]).filter(order=>
   (!metric||metric.matches(order,date))&&(!orderStageFilter||order.stage===orderStageFilter)&&
-  normalizeSaleText([order.title,order.customer,...(order.items??[]).map(item=>item.name)].join(' ')).includes(term));
+  normalizeSaleText([orderNumberLabel(order),order.title,order.customer,...(order.items??[]).map(item=>item.name)].join(' ')).includes(term));
  if(!orders.length)return `<p role="status">${data.orders?.length?'No hay pedidos que coincidan con los filtros.':'Aún no hay pedidos. Crea uno para empezar.'}</p>`;
  if(orderView==='agenda')return orderAgenda(orders);
  const expanded=new Set([...app.querySelectorAll('.order-breakdown[open]')].map(detail=>detail.dataset.orderBreakdown));
@@ -64,14 +79,14 @@ function orderResults(){
   <thead><tr><th>Pedido</th><th>Cliente</th><th>Recibido</th><th>Inicio previsto</th><th>Entrega</th><th>Etapa</th><th>Detalle</th></tr></thead>
   <tbody>${rows.map(order=>`<tr><td>${orderBreakdown(order,expanded.has(order.id))}</td>${td(order.customer||'—')}${td(orderDate(order.received))}
    ${td(orderDate(order.start))}<td class="${order.due&&order.due<today()&&!finishedOrder(order)?'order-overdue':''}">${orderDate(order.due)}</td>
-   <td>${orderStatus(order)}</td><td><button type="button" class="btn" data-order-id="${esc(order.id)}" aria-label="Ver pedido ${esc(order.title)}">Ver pedido</button></td></tr>`).join('')}</tbody>
+   <td>${orderStatus(order)}</td><td><button type="button" class="btn" data-order-id="${esc(order.id)}" aria-label="Ver pedido ${esc(orderDisplayName(order))}">Ver pedido</button></td></tr>`).join('')}</tbody>
  </table></div>`;
 }
 
 function orderBreakdown(order,open){
  const items=order.items??[];
  return `<details class="order-breakdown" data-order-breakdown="${esc(order.id)}" ${open?'open':''}>
-  <summary><strong>${esc(order.title)}</strong></summary>
+  <summary><strong>${esc(orderDisplayName(order))}</strong></summary>
   ${items.length?`<ul>${items.map(item=>`<li>${esc(item.quantity)} × ${esc(item.name)}</li>`).join('')}</ul>`:
    '<p>Sin productos registrados.</p>'}
   ${order.description?`<p class="muted">${esc(order.description)}</p>`:''}
@@ -98,8 +113,8 @@ function orderAgenda(orders){
  }
  return `<div class="orders-agenda" aria-label="Agenda por fecha">${[...days].sort(([a],[b])=>a.localeCompare(b)).map(([date,events])=>`
   <section class="orders-day"><h3>${orderDate(date)}${date===today()?' · Hoy':''}</h3><ul class="list">
-  ${events.map(({label,order})=>`<li class="between"><div><strong>${esc(order.title)}</strong><small>${label}${order.customer?' · '+esc(order.customer):''}</small></div>
-   <div class="row">${orderStatus(order)}<button type="button" class="btn" data-order-id="${esc(order.id)}" aria-label="Ver pedido ${esc(order.title)}">Ver pedido</button></div></li>`).join('')}
+  ${events.map(({label,order})=>`<li class="between"><div><strong>${esc(orderDisplayName(order))}</strong><small>${label}${order.customer?' · '+esc(order.customer):''}</small></div>
+   <div class="row">${orderStatus(order)}<button type="button" class="btn" data-order-id="${esc(order.id)}" aria-label="Ver pedido ${esc(orderDisplayName(order))}">Ver pedido</button></div></li>`).join('')}
   </ul></section>`).join('')}</div>`;
 }
 
@@ -117,7 +132,8 @@ function openOrderDialog(id){
   <button type="button" class="btn" data-order-close>Cerrar</button></header>
   <form id="order-editor" class="operation-form" data-order-edit="${esc(order?.id??'')}">
    <div class="orders-fields">
-    <label>Nombre del pedido <input name="title" required maxlength="100" value="${esc(order?.title??'')}"></label>
+    <label>N.º de pedido <input readonly value="${esc(orderNumberLabel(order??{})||'Se asigna al guardar')}"></label>
+    <label>Nombre del pedido (opcional) <input name="title" maxlength="100" value="${esc(order?.title??'')}"></label>
     <label>Cliente (opcional) <input name="customer" maxlength="100" value="${esc(order?.customer??'')}"></label>
     <label>Fecha de solicitud <input name="received" type="date" required value="${esc(order?.received??today())}"></label>
     <label>Inicio previsto <input name="start" type="date" value="${esc(order?.start??'')}"></label>
@@ -206,7 +222,7 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
   items.push({name,quantity});
  }
  const values={items,title:f.title.trim(),customer:f.customer.trim(),received:f.received,start:f.start,due:f.due,stage:f.stage,description:f.description.trim()};
- if(!values.title)return error('Escribe el nombre del pedido.');
+ if(!values.title&&!values.customer&&!items.length&&!values.description)return error('Agrega un nombre, cliente, producto o detalle para identificar el pedido.');
  if(!Object.hasOwn(orderStages,values.stage))return error('Elige una etapa del pedido.');
  if((values.start&&values.start<values.received)||(values.due&&values.due<(values.start||values.received)))
   return error('Revisa las fechas. La solicitud debe ir antes del inicio y de la entrega.');
@@ -226,8 +242,8 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
   if(current.title!==values.title||current.customer!==values.customer||current.description!==values.description)changes.push('Datos del pedido actualizados');
   if(JSON.stringify(current.items??[])!==JSON.stringify(items))changes.push('Productos del pedido actualizados');
   const note=f.historyNote.trim();
-  if(!changes.length&&!note)return error('Haz un cambio o escribe una nota para guardar.');
-  current.history.push({at,label:changes.join(' · ')||'Nota de seguimiento',note});
+  if(!changes.length&&!note&&orderNumberLabel(current))return error('Haz un cambio o escribe una nota para guardar.');
+  if(changes.length||note)(current.history??=[]).push({at,label:changes.join(' · ')||'Nota de seguimiento',note});
   Object.assign(current,values);
  }else{
   orders.push({...values,id:crypto.randomUUID(),createdAt:at,history:[{at,label:'Pedido creado · '+orderStages[values.stage]}]});
@@ -235,6 +251,7 @@ orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
   orderStageFilter='';
   orderMetricFilter='';
  }
+ assignOrderNumbers(orders);
  message=(id?'Pedido actualizado. ':'Pedido creado. ')+await save();
  orderDialog.close();
  render();
