@@ -631,12 +631,12 @@ form[data-kind="stock"] textarea {
 
 .cash-opening-layout {
  display: grid;
- grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+ grid-template-columns: minmax(0,1fr) minmax(0,1.45fr);
  align-items: center;
  gap: 12px;
 }
-.cash-opening-history { justify-content: flex-end; }
+.cash-opening-history { justify-content: flex-end; gap: 8px; }
+.cash-opening-history .btn { min-height: 42px; display: inline-flex; align-items: center; }
 @media (max-width: 760px) {
- .cash-opening-layout { grid-template-columns: minmax(0,1fr) auto; }
- .cash-opening-history { grid-column: 1 / -1; justify-content: flex-start; }
+ .cash-opening-layout { grid-template-columns: minmax(0,1fr); }
 }

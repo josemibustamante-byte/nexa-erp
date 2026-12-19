@@ -43,18 +43,25 @@ function cashReportButton(kind,entry,label='Ver comprobante'){
 }
 
 function cashOpeningPanel(){
- const date=today(),opening=cashOpening(date);
- const closure=cashClosureFor(date,opening?.id);
+ const date=today();
+ const opening=cashOpening(date);
+ const active=activeCashOpening(date);
+ const latestClosure=data.closures.reduce((latest,entry)=>{
+  if(!latest)return entry;
+  const dateOrder=entry.date.localeCompare(latest.date);
+  if(dateOrder!==0)return dateOrder>0?entry:latest;
+  return (entry.createdAt??'')>=(latest.createdAt??'')?entry:latest;
+ },null);
  return `<section id="cash-opening" class="card cash-panel"><div class="cash-panel-heading cash-opening-layout">
  <div><h2>Apertura de caja</h2>
- ${opening?`<p>${cashDate(date)} · ${cashTime(opening)} · ${cashShiftLabel(opening.shift)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</p>`:
-  `<p>${cashDate(date)} · ${closure?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
- <div class="cash-primary-action">
-  ${activeCashOpening(date)?'<button type="button" class="btn cash-close-action" data-close-cash-panel>Cierre de caja</button>':'<button type="button" class="btn cash-open-action" data-open-cash-panel>Apertura de caja</button>'}
- </div>
+ ${active?`<p>${cashDate(date)} · ${cashTime(active)} · ${cashShiftLabel(active.shift)} · ${esc(active.operator)} · Fondo contado ${clp(active.total)}</p>`:
+  `<p>${cashDate(date)} · ${latestClosure?'Caja cerrada':'Pendiente de apertura'}</p>`}
+ ${latestClosure?`<p><strong>Último cierre</strong> · ${cashDate(latestClosure.date)} · ${cashTime(latestClosure)}
+  ${latestClosure.operator?' · '+esc(latestClosure.operator):''}${latestClosure.counted?.Efectivo!=null?' · Efectivo contado '+clp(latestClosure.counted.Efectivo):''}</p>`:''}</div>
  <div class="row cash-opening-history">
+  ${active?'<button type="button" class="btn cash-close-action" data-close-cash-panel>Cierre de caja</button>':'<button type="button" class="btn cash-open-action" data-open-cash-panel>Apertura de caja</button>'}
   ${opening?cashReportButton('apertura',opening,'Comprobante de apertura'):''}
-  ${closure?cashReportButton('cierre',closure,'Comprobante de cierre'):''}
+  ${latestClosure?cashReportButton('cierre',latestClosure,'Comprobante de cierre'):''}
   <a class="btn" href="#ventas/historial">Historial de aperturas y cierres</a>
  </div></div></section>`;
 }
@@ -87,7 +94,8 @@ function openCashCounter(kind){
    ${opening?`<fieldset class="cash-shift"><legend>Turno</legend><div class="row">
     ${Object.entries(cashShifts).map(([value,label])=>`<label><input type="radio" name="shift" value="${value}" required> ${label}</label>`).join('')}
    </div></fieldset>`:`<p>${cashShiftLabel(active.shift)}</p>`}
-   ${cashCounter(opening?'Fondo inicial':'Efectivo contado')}
+     ${opening?'<p>Cuenta el efectivo disponible para este turno.</p>':''}
+   ${cashCounter('Efectivo contado')}
    ${opening?'':`<p>Efectivo esperado: <strong data-cash-expected>${clp(expected)}</strong> · <span data-cash-difference role="status">${cashDifference(-expected)}</span></p>`}
    <p data-cash-form-message role="alert"></p>
    <div><button class="btn primary">${opening?'Guardar apertura':'Guardar cierre'}</button></div>
