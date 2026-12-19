@@ -62,7 +62,6 @@ nav a[aria-current="page"], .primary { background: linear-gradient(105deg, #0a8c
 .inventory-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .inventory-cards .metric:nth-child(3) { background: #fff5f4; }
 .inventory-cards .metric:nth-child(3) strong { color: #a32735; }
-.category-filters .btn { border-radius: 25px; font-size: 14px; }
 .product-name { display: flex; align-items: center; gap: 10px; }
 .product-name .icon { background: #e9f7f5; color: var(--teal); border-radius: 8px; width: 34px; height: 34px; }
 .category-tag { display: inline-block; background: #eaf1fc; color: #244e85; border-radius: 7px; padding: 3px 8px; font-size: 14px; }
