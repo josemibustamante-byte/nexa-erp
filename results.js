@@ -2,13 +2,10 @@
 
 let resultsFilters;
 let resultsRecordedFilters;
-const resultsViewPreference='nexa-results-view';
-let resultsDemo=true;
-try{resultsDemo=sessionStorage.getItem(resultsViewPreference)!=='recorded';}catch{}
+let resultsDemo=false;
 let resultsImpactMode='drivers';
-let resultsExample='';
 let resultsProductFocus='';
-const resultsChartModes={monthly:'Mensual',daily:'Por día',hourly:'Por hora'};
+const resultsChartModes={daily:'Por día',weekly:'Por semana',monthly:'Por mes',hourly:'Por hora',category:'Por categoría',product:'Por producto'};
 const resultsImpactModes={drivers:'Cambios del período',most:'Productos más vendidos',least:'Productos menos vendidos',waste:'Mermas registradas',products:'Comparar productos',ticket:'Aporte al ticket promedio'};
 const resultsPercent=new Intl.NumberFormat('es-CL',{maximumFractionDigits:1});
 const resultsDate=value=>value.split('-').reverse().join('/');
@@ -18,8 +15,11 @@ const resultsSigned=value=>(value>0?'+':value<0?'−':'')+clp(Math.abs(value));
 
 function setResultsMonth(month){
  const previous=shiftMonth(month,-1);
- resultsFilters={category:'',from:month+'-01',to:resultsMonthEnd(month),
-  compareFrom:previous+'-01',compareTo:resultsMonthEnd(previous)};
+ const current=today();
+ const monthToDate=!resultsDemo&&month===current.slice(0,7);
+ const lastDay=Math.min(Number(current.slice(8)),Number(resultsMonthEnd(previous).slice(8)));
+ resultsFilters={category:'',from:month+'-01',to:monthToDate?current:resultsMonthEnd(month),
+  compareFrom:previous+'-01',compareTo:monthToDate?previous+'-'+String(lastDay).padStart(2,'0'):resultsMonthEnd(previous)};
 }
 
 function resultsSaleLines(workspace){
@@ -31,14 +31,25 @@ function resultsSaleLines(workspace){
   const credit=Boolean(sale.creditOf)||sale.documentType==='Nota de crédito'||sale.total<0;
   const time=sale.createdAt?new Date(sale.createdAt):null;
   const hour=time&&!Number.isNaN(time.getTime())?saleTime.format(time).slice(0,2):'';
-  return sale.lines.map(line=>{
+  const lines=sale.lines??[];
+  const listedGross=lines.map(line=>Math.max(0,line.qty*line.price-(line.discountAmount??0)));
+  const grossSum=listedGross.reduce((sum,gross)=>sum+gross,0);
+  const receiptGross=Number.isFinite(sale.total)?Math.abs(sale.total):grossSum;
+  let grossThroughLine=0,netThroughLine=0;
+  return lines.map((line,index)=>{
    const service=!line.productCode&&services.get(line.name);
    const product=line.productCode?products.get(line.productCode):!service?byName.get(line.name):null;
    const category=line.productCategory??product?.category??service;
    const historical=Number.isFinite(line.unitCost);
    const unitCost=historical?line.unitCost:product?.cost;
-   const requiresCost=!service&&!credit;
-   const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
+   // Allocate receipt rounding across its lines so every classification adds up to the VAT-exclusive receipt.
+   grossThroughLine+=listedGross[index];
+   const allocatedGross=grossSum?Math.round(receiptGross*grossThroughLine/grossSum):index===lines.length-1?receiptGross:0;
+   const net=checkoutTotals(allocatedGross,0).net;
+   const amount=(net-netThroughLine)*(credit?-1:1);
+   netThroughLine=net;
+   // Credit notes reverse receipts. Inventory returns are recorded separately.
+   const requiresCost=!credit;
    return {date:sale.date,hour,saleId:sale.id,credit,name:line.name,productCode:line.productCode??product?.code??(service?'service:'+line.name:undefined),
     units:line.qty*(credit?-1:1),category:category||'Sin clasificar',amount,
     cost:requiresCost&&Number.isFinite(unitCost)?unitCost*line.qty:0,
@@ -59,37 +70,68 @@ function summarizeResults(lines,from,to){
   summary.count++;
   summary.groups.set(line.category,(summary.groups.get(line.category)??0)+line.amount);
  }
- summary.profit=summary.unknown?null:summary.sales-summary.cost;
- summary.margin=summary.profit!==null&&summary.sales>0?summary.profit/summary.sales*100:null;
+ if(summary.unknown)summary.cost=null;
+ summary.profit=summary.cost===null?null:summary.sales-summary.cost;
+ summary.margin=summary.profit!==null&&summary.sales!==0?summary.profit/summary.sales*100:null;
  return summary;
 }
 
-function resultsMetric(label,current,previous,kind='money'){
- const margin=kind==='margin';
- const display=value=>value===null?'Sin datos':margin?resultsPercent.format(value)+' %':clp(value);
- const difference=current!==null&&previous!==null?current-previous:null;
- const direction=difference>0?'finance-positive':difference<0?'finance-negative':'';
- const arrow=difference>0?'↑':difference<0?'↓':'';
- const change=difference===null?'':difference===0?'Sin variación':margin?
-  (difference>0?'+':'−')+resultsPercent.format(Math.abs(difference))+' pp':
-  resultsSigned(difference)+(previous!==0?' · '+resultsVariation(difference,previous):'');
- return `<article class="card results-metric ${kind==='result'?'results-highlight':''}">
-  <h2>${label}</h2><strong>${display(current)}</strong>
-  ${difference===null?'<small>Comparación no disponible</small>':
-   `<div class="results-metric-variation ${direction}">${arrow?`<span aria-hidden="true">${arrow}</span> `:''}${change}</div>
-   <small>Pasó de ${display(previous)} a ${display(current)}.</small>`}
+const resultsFinancialMetrics=[
+ {key:'sales',label:'Ventas netas'},
+ {key:'cost',label:'Costo de venta'},
+ {key:'profit',label:'Margen monetario'},
+ {key:'margin',label:'Margen porcentual'}
+];
+
+function resultsDisplay(value,key){
+ if(value==null)return 'Sin datos';
+ return key==='margin'?resultsPercent.format(value)+' %':clp(value);
+}
+
+function resultsVariation(amount,base){
+ if(base==null||base===0)return 'Sin base porcentual';
+ const percent=amount/base*100;
+ return (percent>0?'+':percent<0?'−':'')+resultsPercent.format(Math.abs(percent))+' %';
+}
+
+function resultsDelta(value,reference,key){
+ if(value==null||reference==null)return '<span class="muted">Sin datos para comparar</span>';
+ const delta=value-reference;
+ const favorable=key==='cost'?-delta:delta;
+ const tone=favorable>0?'finance-positive':favorable<0?'finance-negative':'';
+ const arrow=delta>0?'↑ ':delta<0?'↓ ':'';
+ const difference=key==='margin'?
+  (delta>0?'+':delta<0?'−':'')+resultsPercent.format(Math.abs(delta))+' pp':
+  resultsSigned(delta);
+ return `<span class="${tone}">${arrow}${difference}</span>${key==='margin'?'':` <small>· ${resultsVariation(delta,reference)}</small>`}`;
+}
+
+function resultsMetric(metric,current,reference){
+ const {key,label}=metric;
+ return `<article class="card results-metric ${key==='profit'?'results-highlight':''}">
+  <h2>${label}</h2><strong>${resultsDisplay(current[key],key)}</strong>
+  <div class="results-metric-variation">${resultsDelta(current[key],reference[key],key)}</div>
+  <small>Referencial: ${resultsDisplay(reference[key],key)}</small>
  </article>`;
 }
 
-function resultsVariation(amount,base,example){
- const sign=amount>0?'+':amount<0?'−':'';
- const percent=base?Math.abs(amount/base)*100:amount===0?0:example;
- return sign+resultsPercent.format(percent)+' %'+(!base&&amount!==0?' · Ejemplo':'');
+function resultsFinancialTable(current,reference,filter){
+ const rows=[
+  ['Período referencial',resultsRange(filter.compareFrom,filter.compareTo),reference],
+  ['Período a evaluar',resultsRange(filter.from,filter.to),current]
+ ];
+ return `<section class="card results-financial-table"><h2>Cuadro comparativo de resultados</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Cuadro comparativo de resultados"><table>
+  <thead><tr><th scope="col">Período</th>${resultsFinancialMetrics.map(metric=>`<th scope="col">${metric.label}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(([label,range,summary])=>`<tr><th scope="row">${label}<small>${range}</small></th>
+   ${resultsFinancialMetrics.map(({key})=>td(resultsDisplay(summary[key],key))).join('')}</tr>`).join('')}
+  </tbody><tfoot><tr><th scope="row">Variación</th>${resultsFinancialMetrics.map(({key})=>`<td>${resultsDelta(current[key],reference[key],key)}</td>`).join('')}</tr></tfoot>
+  </table></div></section>`;
 }
 
 const resultsComparisonHead=label=>`<colgroup><col class="results-comparison-name"></colgroup><colgroup span="2"></colgroup><colgroup><col></colgroup>
  <thead><tr><th scope="col" rowspan="2">${label}</th><th scope="colgroup" colspan="2">Período</th><th scope="col" rowspan="2">Variación</th></tr>
- <tr><th scope="col">Actual</th><th scope="col">Comparado</th></tr></thead>`;
+ <tr><th scope="col">A evaluar</th><th scope="col">Referencial</th></tr></thead>`;
 
 function resultsComparisonCells(now,previous){
  const delta=now-previous;
@@ -104,20 +146,20 @@ function resultsComparison(current,comparison,detail){
   const base=comparison.groups.get(name)??0;
   return [name,(current.groups.get(name)??0)-base,base];
  });
- const costDelta=comparison.cost-current.cost;
- const items=[...deltas.filter(([,amount])=>amount!==0),['Costo de venta',costDelta,comparison.cost]].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ const costImpact=current.cost==null||comparison.cost==null?[]:[['Impacto del costo de venta',comparison.cost-current.cost,comparison.cost]];
+ const items=[...deltas.filter(([,amount])=>amount!==0),...costImpact].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
  const impact=current.profit!==null&&comparison.profit!==null?current.profit-comparison.profit:null;
  return {
   drivers:`<section class="card" id="results-impact"><div class="between results-chart-head"><h2>Qué movió el resultado</h2>
    ${resultsModeSelect('results-impact-mode','Ver análisis',resultsImpactModes,resultsImpactMode)}</div>
    ${resultsImpactMode==='drivers'?`<p class="muted">Hasta cinco cambios con mayor impacto. El total considera todos los cambios.</p>
-   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base],index)=>{
+   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base])=>{
     const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
     return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
-     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base,[12.5,8.4,19.2,6.3,4.8][index%5])}</small></span></li>`;
+     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base)}</small></span></li>`;
    }).join('')}</ul>
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
-    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
+    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit)}</small>`}</span></p>`:detail}</section>`,
   breakdown:`<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}><summary>Ventas por línea de negocio</summary>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
    ${resultsComparisonHead('Categoría o línea')}<tbody>
@@ -138,35 +180,41 @@ function resultsChartCell(row,previous,key){
   (key==='sales'||(!row.unknown&&!previous.unknown));
  const delta=comparable?value-base:null;
  const percent=delta===null?'Sin base':resultsVariation(delta,base);
- const direction=delta<0?'finance-negative':delta>0?'finance-positive':'';
+ const effect=key==='cost'?-delta:delta;
+ const direction=effect<0?'finance-negative':effect>0?'finance-positive':'';
  return `<td>${value===null?'Sin datos':clp(value)}<small class="results-monthly-variation ${direction}">${percent}</small></td>`;
 }
 
-const resultsMoneySeries=['Ventas netas','Costo de venta','Resultado'];
+const resultsMoneySeries=['Ventas netas','Costo de venta','Margen monetario'];
 const resultsMoneyKeys=['sales','cost','profit'];
 const resultsMonthlyGoal=15000000;
 const resultsReports={monthly:'Ventas mensuales',analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
 const resultsReportFilters={};
 
 function resultsBarChart(series,labels,keys,id,{variation=false}={}){
+ if(!series.length)return '<p class="muted">No hay ventas registradas para este período y clasificación.</p>';
  const values=series.flatMap(row=>keys.map(key=>row[key]??0));
  const max=values.reduce((largest,value)=>Math.max(largest,value),1);
  const min=values.reduce((smallest,value)=>Math.min(smallest,value),0);
  const baseline=max/(max-min)*100;
- return `<div class="results-chart-scroll" tabindex="0" role="region" aria-label="Gráfico ${esc(id)}">
+ return `<div class="results-chart-wrap"><div class="results-chart-scroll" tabindex="0" role="region" aria-label="Gráfico ${esc(id)}">
   <div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
-  ${series.map(row=>`<div class="results-chart-month"><div class="results-chart-bars">
+  ${series.map(row=>{
+   const info=[row.fullLabel,...keys.map((key,index)=>labels[index]+' '+resultsDisplay(row[key],key))].join(' · ');
+   return `<button type="button" class="results-chart-month results-chart-point" data-results-chart-info="${esc(info)}" aria-label="${esc(info)}"><span class="results-chart-bars">
    ${keys.map((key,index)=>{
     const value=row[key],height=Math.abs(value??0)/(max-min)*100;
     return `<span class="results-bar results-bar-${index}" style="--bar-height:${height}%;--bar-top:${baseline-(value>0?height:0)}%"
-     title="${esc(row.fullLabel)} · ${labels[index]}: ${value===null?'Sin datos':clp(value)}" aria-hidden="true"></span>`;
-   }).join('')}</div><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></div>`).join('')}
+     title="${esc(row.fullLabel)} · ${labels[index]}: ${resultsDisplay(value,key)}" aria-hidden="true" ></span>`;
+   }).join('')}</span><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></button>`;
+  }).join('')}
   </div></div>
+  <p class="muted results-chart-readout" data-results-chart-readout aria-live="polite">Selecciona una barra para ver sus cifras.</p>
   <div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
   <details class="operation-section" id="${id}-figures" ${(app.querySelector('#'+id+'-figures')?.open??(id==='comparison'))?'open':''}><summary>Ver cifras del gráfico</summary>
-   <div class="table-wrap"><table><thead><tr><th>Intervalo</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
-   <tbody>${series.map(row=>`<tr>${td(row.fullLabel)}${keys.map(key=>variation&&row.previous?resultsChartCell(row,row.previous,key):td(row[key]===null?'Sin datos':clp(row[key]))).join('')}</tr>`).join('')}</tbody>
-   </table></div></details>`;
+   <div class="table-wrap"><table><thead><tr><th scope="col">Período</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
+   <tbody>${series.map(row=>`<tr>${td(row.fullLabel)}${keys.map(key=>variation&&row.previous?resultsChartCell(row,row.previous,key):td(resultsDisplay(row[key],key))).join('')}</tr>`).join('')}</tbody>
+   </table></div></details></div>`;
 }
 
 function resultsClassification(catalog,filter){
@@ -192,33 +240,36 @@ function resultsMonthlySeries(lines,month,span){
  });
 }
 
-function resultsGroupLines(lines,key){
+function resultsAnalysisSeries(lines,{from,to,mode}){
  const groups=new Map();
  for(const line of lines){
-  const value=line[key];
-  if(!groups.has(value))groups.set(value,[]);
-  groups.get(value).push(line);
+  let key,label;
+  if(mode==='hourly'){
+   if(!line.hour)continue;
+   key=label=line.hour+':00';
+  }else if(mode==='monthly'){
+   key=line.date.slice(0,7);
+   label=financeLabel(key);
+  }else if(mode==='weekly'){
+   const weekday=new Date(line.date+'T12:00:00Z').getUTCDay();
+   key=dateOffset(line.date,-((weekday+6)%7));
+   label=resultsRange(key<from?from:key,dateOffset(key,6)>to?to:dateOffset(key,6));
+  }else if(mode==='category'){
+   key=label=line.category;
+  }else if(mode==='product'){
+   key=line.productCode??line.name;
+   label=line.name;
+  }else{
+   key=line.date;
+   label=resultsDate(key);
+  }
+  if(!groups.has(key))groups.set(key,{label,lines:[]});
+  groups.get(key).lines.push(line);
  }
- return groups;
-}
-
-function resultsAnalysisSeries(lines,{from,to,mode}){
- if(mode==='hourly'){
-  const grouped=resultsGroupLines(lines,'hour');
-  return Array.from({length:24},(_,hour)=>{
-   const key=String(hour).padStart(2,'0'),label=key+':00';
-   return {label,fullLabel:label,...summarizeResults(grouped.get(key)??[],from,to)};
-  });
- }
- if(mode==='monthly')return resultsMonthlySeries(lines,to.slice(0,7),
-  (Number(to.slice(0,4))-Number(from.slice(0,4)))*12+Number(to.slice(5,7))-Number(from.slice(5,7))+1);
- const grouped=resultsGroupLines(lines,'date');
- const series=[];
- for(let day=from;day<=to;day=dateOffset(day,1)){
-  series.push({label:day.slice(8)+'/'+day.slice(5,7),fullLabel:resultsDate(day),
-   ...summarizeResults(grouped.get(day)??[],day,day)});
- }
- return series;
+ return [...groups].sort(([a,x],[b,y])=>mode==='category'||mode==='product'?
+  x.label.localeCompare(y.label,'es-CL'):a.localeCompare(b)).map(([,group])=>({
+  label:group.label,fullLabel:group.label,...summarizeResults(group.lines,from,to)
+ }));
 }
 
 function resultsGoalChart(lines,month,span){
@@ -250,12 +301,20 @@ function resultsReportOutput(kind,state,allLines){
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
  const period=resultsInRange(lines,state.from,state.to);
  return (state.mode==='hourly'&&period.some(line=>!line.hour)?'<p class="muted">La vista por hora incluye las ventas con hora registrada.</p>':'')+
-  resultsBarChart(resultsAnalysisSeries(period,state),resultsMoneySeries,resultsMoneyKeys,kind);
+  resultsAnalysisCharts(resultsAnalysisSeries(period,state));
+}
+
+function resultsAnalysisCharts(series){
+ if(!series.length)return '<p class="muted">No hay ventas registradas para este período y clasificación.</p>';
+ return (series.some(row=>row.unknown)?'<p class="muted">Los grupos con artículos o servicios sin costo registrado muestran el costo y el margen como Sin datos.</p>':'')+
+  resultsBarChart(series,['Ventas netas','Costo de venta'],['sales','cost'],'analysis')+
+  '<h3 class="operation-section">Margen porcentual</h3>'+
+  resultsBarChart(series,['Margen porcentual'],['margin'],'analysis-margin');
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
  const state=resultsReportFilters[kind]??={month,span:kind==='monthly'?'6':'1',category:'',product:'',
-  from:month+'-01',to:resultsMonthEnd(month),mode:'daily'};
+  from:month+'-01',to:!resultsDemo&&month===today().slice(0,7)?today():resultsMonthEnd(month),mode:'daily'};
  const spans=kind==='goal'?[1,6,12]:[1,6,12,24];
  const heading=`<h2>${resultsReports[kind]}</h2>`;
  const panel=kind==='goal'?
@@ -343,12 +402,6 @@ function resultsProductDetail(period,baseline,filter,workspace){
    ['Producto','Unidades netas','Ventas netas'],ranking.slice(0,5).map(row=>[row.name,row.units,clp(row.amount)]),'No hay productos vendidos para estos filtros.');
  }
  const ticket=resultsImpactMode==='ticket';
- if(resultsExample){
-  const rows=ticket?[['Barra de proteína',1800,2150],['Agua mineral',1200,1450],['Otros artículos',2000,2000]]:
-   [['Energética',60000,49200],['Agua mineral',40000,32800]];
-  return resultsProductComparison('Ejemplo ficticio para revisar cómo se ve la comparación.',
-   rows.map(([name,previous,now])=>({name,previous,now})));
- }
  const rows=resultsProductDifferences(period,baseline,ticket).filter(row=>!resultsProductFocus||row.code===resultsProductFocus);
  const description=ticket?'Aporte en pesos por producto al promedio del ticket, dentro de los filtros actuales.':'Compara las ventas netas de cada producto entre ambos períodos.';
  return resultsProductComparison(rows.length>5?description+' Se muestran los cinco productos con mayor variación absoluta.':description,rows.slice(0,5))+
@@ -376,23 +429,23 @@ function resultsHighlights(period,baseline,category,current,comparison){
    return {name,before,after};
   }).sort((a,b)=>Math.abs(b.after-b.before)-Math.abs(a.after-a.before)||a.name.localeCompare(b.name,'es-CL'));
   const biggest=categoriesByChange[0];
-  ideas=[{kind:'ticket',topic:'El ticket promedio',before:older,after:newer,example:[5000,5600],action:'Ver qué productos explican el cambio'},
-   biggest?{kind:'category',item:biggest.name,topic:'Ventas de '+biggest.name,before:biggest.before,after:biggest.after,
-    context:'Mayor impacto por categoría',action:'Comparar productos'}:
-    {kind:'category',item:'Bebidas',topic:'Ventas de Bebidas',before:0,after:null,example:[100000,82000],action:'Comparar productos'}];
+  ideas=[
+   ...(older!==null&&newer!==null?[{kind:'ticket',topic:'El ticket promedio neto',before:older,after:newer,action:'Ver qué productos explican el cambio'}]:[]),
+   ...(biggest?[{kind:'category',item:biggest.name,topic:'Ventas de '+biggest.name,before:biggest.before,after:biggest.after,
+    context:'Mayor impacto por categoría',action:'Comparar productos'}]:[])
+  ];
  }
  return `<section class="card results-highlights"><h2>Cambios destacados</h2>
   ${ideas.length?`<div class="results-highlight-list">${ideas.map(idea=>{
-   const sample=Boolean(idea.example&&(!(idea.before>0)||idea.after===null));
-   const [before,after]=sample?idea.example:[idea.before,idea.after];
+   const {before,after}=idea;
    const delta=after-before;
    const change=delta===0?'Sin variación':(delta>0?'↑ ':'↓ ')+
     (before!==0?resultsPercent.format(Math.abs(delta/before)*100)+' %':resultsSigned(delta));
    const direction=delta<0?'finance-negative':delta>0?'finance-positive':'';
    return `<article>${idea.context?`<small class="results-highlight-context">${idea.context}</small>`:''}
-    <strong>${esc(idea.topic)}</strong> <strong class="${direction}">${change}</strong>${sample?' <small class="results-demo-tag">Ejemplo ficticio</small>':''}
+    <strong>${esc(idea.topic)}</strong> <strong class="${direction}">${change}</strong>
     <p>Pasó de ${clp(before)} a ${clp(after)}.${before===0&&delta!==0?' Sin ventas en la comparación.':''}</p>
-    <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-item="${esc(idea.item??'')}" data-results-example="${sample?'yes':''}">${idea.action} →</button></article>`;
+    <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-item="${esc(idea.item??'')}">${idea.action} →</button></article>`;
   }).join('')}</div>`:'<p>No hay ventas de productos para destacar en esta categoría.</p>'}
   ${category&&ideas.length===1?'<p class="muted results-note">Solo hay un producto con ventas en los períodos elegidos.</p>':''}</section>`;
 }
@@ -469,11 +522,10 @@ function resultsCash(from,to,source){
 function showRecordedResults(month){
  resultsDemo=false;
  setResultsMonth(month);
- resultsExample='';
 }
 
 function resultsContext(){
- const workspace=resultsDemo?resultsDemoWorkspace():data;
+ const workspace=resultsDemo&&!sharedMember?resultsDemoWorkspace():data;
  if(!resultsFilters)setResultsMonth(resultsDemo?workspace.endMonth:today().slice(0,7));
  const {from,to,compareFrom,compareTo}=resultsFilters;
  const allLines=resultsSaleLines(workspace);
@@ -493,35 +545,34 @@ function finance(){
  const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace));
  const notes=[
-  'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo de venta considera solo productos de inventario vendidos.',
+  'Ventas sin IVA, después de descuentos y notas de crédito. El costo usa los valores registrados por artículo.',
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
-  ...(current.unknown||comparison.unknown?['Hay líneas sin costo identificable. Se muestra el costo conocido y se omite el resultado del período incompleto.']:[])
+  ...(current.unknown||comparison.unknown?['Hay productos o servicios sin costo registrado. El costo y el margen de esos períodos quedan sin datos.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
   `<div class="row">${resultsDemo?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
-   <button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button></div>`)+
+   ${sharedMember?'':`<button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button>`}</div>`)+
   `${resultsDemo?`<div class="card results-demo-banner"><strong>Demostración · Datos ficticios</strong><span>${resultsRange(workspace.from,workspace.to)} · 24 meses completos</span></div>`:''}
+  <h2 class="results-sales-title">Ventas comparativas</h2>
   <form id="results-filters" class="card results-filters">
   <fieldset data-main-classification><legend>Clasificación</legend>${resultsClassification(catalog,resultsFilters)}</fieldset>
-  <fieldset><legend>Período actual</legend><div class="row">
-   ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
-  <fieldset><legend>Período comparado</legend><div class="row">
+  <fieldset><legend>Período referencial</legend><div class="row">
    ${field('Desde','compareFrom','date','value="'+esc(compareFrom)+'"')}${field('Hasta','compareTo','date','value="'+esc(compareTo)+'"')}</div></fieldset>
-  <button class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
+  <fieldset><legend>Período a evaluar</legend><div class="row">
+   ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
+  <div id="results-filter-error" role="alert"></div>
   </form>
-  <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
+  <p class="results-period muted"><strong>Período a evaluar:</strong> ${resultsRange(from,to)} · <strong>Período referencial:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
   <div class="cards results-kpis">
-   ${resultsMetric('Ventas netas',current.sales,comparison.sales)}
-   ${resultsMetric('Costo de venta',current.cost,comparison.cost)}
-   ${resultsMetric('Resultado',current.profit,comparison.profit,'result')}
-   ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
-  </div><p class="muted results-note">${notes.join(' ')}</p>
+   ${resultsFinancialMetrics.map(metric=>resultsMetric(metric,current,comparison)).join('')}
+  </div><p class="muted results-note">${notes.join(' ')} ${current.count?'':'Sin ventas registradas en el período a evaluar.'}</p>
+  ${resultsFinancialTable(current,comparison,resultsFilters)}
   ${resultsHighlights(period,baseline,category,current,comparison)}
   <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
-    {...current,label:'Actual',fullLabel:'Actual · '+resultsRange(from,to),previous:comparison},
-    {...comparison,label:'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}
+    {...current,label:'A evaluar',fullLabel:'A evaluar · '+resultsRange(from,to),previous:comparison},
+    {...comparison,label:'Referencial',fullLabel:'Referencial · '+resultsRange(compareFrom,compareTo)}
    ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:true})}</section>${drivers}
   </div>
   <hr class="results-separator">
@@ -531,28 +582,33 @@ function finance(){
   ${breakdown}`;
 }
 
-app.addEventListener('submit',event=>{
- if(event.target.id!=='results-filters')return;
- event.preventDefault();
- const values=Object.fromEntries(new FormData(event.target));
- if(values.from>values.to||values.compareFrom>values.compareTo){
-  app.querySelector('#results-filter-error').textContent='En cada período, la fecha Desde debe ser anterior o igual a Hasta.';
+function applyResultsFilters(form,focusName){
+ const values=Object.fromEntries(new FormData(form));
+ if(!form.checkValidity()||values.from>values.to||values.compareFrom>values.compareTo){
+  form.querySelector('#results-filter-error').textContent='Completa ambos períodos. La fecha Desde debe ser anterior o igual a Hasta.';
   return;
  }
  resultsFilters=values;
- resultsExample='';
  resultsProductFocus='';
  render();
- app.querySelector('#results-filters button').focus();
+ if(focusName)app.querySelector('#results-filters').elements.namedItem(focusName)?.focus({preventScroll:true});
+}
+
+app.addEventListener('submit',event=>{
+ if(event.target.id!=='results-filters')return;
+ event.preventDefault();
+ applyResultsFilters(event.target,document.activeElement?.name);
 });
 
 app.addEventListener('change',event=>{
  const field=event.target;
  const form=field.form;
- if(form?.id==='results-filters'&&field.name==='category'){
-  form.querySelector('[data-main-classification]').innerHTML='<legend>Clasificación</legend>'+
-   resultsClassification(resultsContext().catalog,{category:field.value,product:''});
-  form.elements.category.focus();
+ if(form?.id==='results-filters'){
+  if(field.name==='category'){
+   form.querySelector('[data-main-classification]').innerHTML='<legend>Clasificación</legend>'+
+    resultsClassification(resultsContext().catalog,{category:field.value,product:''});
+  }
+  applyResultsFilters(form,field.name);
   return;
  }
  if(form?.dataset.resultsReport){
@@ -576,10 +632,15 @@ app.addEventListener('change',event=>{
  }
  if(field.id!=='results-impact-mode'||!Object.hasOwn(resultsImpactModes,field.value))return;
  resultsImpactMode=field.value;
- resultsExample='';
  resultsProductFocus='';
  render();
  app.querySelector('#results-impact-mode').focus();
+});
+
+app.addEventListener('click',event=>{
+ const point=event.target.closest('[data-results-chart-info]');
+ if(!point)return;
+ point.closest('.results-chart-wrap').querySelector('[data-results-chart-readout]').textContent=point.dataset.resultsChartInfo;
 });
 
 app.addEventListener('submit',event=>{
@@ -592,9 +653,8 @@ app.addEventListener('click',event=>{
  const kind=button.dataset.resultsHighlight;
  const item=button.dataset.resultsItem;
  resultsImpactMode=kind==='ticket'?'ticket':kind==='waste'?'waste':'products';
- resultsExample=button.dataset.resultsExample==='yes'?(kind==='ticket'?'ticket':'beverages'):'';
  resultsProductFocus=kind==='product'?item:'';
- if(kind==='category'&&!resultsExample)resultsFilters={...resultsFilters,category:item,product:''};
+ if(kind==='category')resultsFilters={...resultsFilters,category:item,product:''};
  render();
  const panel=app.querySelector('#results-impact');
  panel.scrollIntoView({block:'start'});
@@ -602,7 +662,7 @@ app.addEventListener('click',event=>{
 });
 
 app.addEventListener('click',event=>{
- if(!event.target.closest('[data-results-demo]'))return;
+ if(sharedMember||!event.target.closest('[data-results-demo]'))return;
  if(resultsDemo){
   showRecordedResults(today().slice(0,7));
   if(resultsRecordedFilters)resultsFilters=resultsRecordedFilters;
@@ -611,10 +671,8 @@ app.addEventListener('click',event=>{
   resultsDemo=true;
   setResultsMonth(resultsDemoWorkspace().endMonth);
  }
- try{sessionStorage.setItem(resultsViewPreference,resultsDemo?'demo':'recorded');}catch{}
  for(const kind of Object.keys(resultsReportFilters))delete resultsReportFilters[kind];
  resultsImpactMode='drivers';
- resultsExample='';
  resultsProductFocus='';
  render();
  app.querySelector('[data-results-demo]').focus();

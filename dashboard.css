@@ -510,7 +510,7 @@ form[data-kind="stock"] textarea {
   .orders-day li { flex-wrap: wrap; }
 }
 
-.results-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) auto; gap: 14px; align-items: stretch; }
+.results-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; align-items: stretch; }
 .results-filters label { display: grid; gap: 4px; }
 .results-filters fieldset { border: 1px solid #b9cbd8; border-radius: 12px; padding: 8px 12px 12px; margin: 0; min-width: 0; }
 .results-filters legend { font-weight: 700; padding: 0 5px; }
@@ -568,12 +568,13 @@ form[data-kind="stock"] textarea {
 .results-goal-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); gap: 8px; margin-top: 12px; }
 .results-goal-kpis > div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 @media (max-width: 850px) { .results-reports { grid-template-columns: minmax(0,1fr); } }
-.results-filters > button { align-self: end; justify-self: start; }
+#results-filter-error { grid-column: 1 / -1; color: #a92235; }
+#results-filter-error:empty { display: none; }
 @media (max-width: 1260px) {
  .results-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 980px) {
- .results-filters { grid-template-columns: minmax(0,1fr); grid-template-rows: repeat(3,1fr) auto auto; }
+ .results-filters { grid-template-columns: minmax(0,1fr);  }
 }
 
 .results-view-select { display: grid; gap: 3px; font-size: 13px; }
@@ -664,3 +665,15 @@ form[data-kind="stock"] textarea {
 .order-breakdown p { margin-top: 6px; white-space: pre-wrap; }
 
 .critical-stock-label { color: #b42335; }
+
+.results-sales-title { margin-bottom: 12px; }
+.results-kpis .results-metric { border-top: 3px solid #087f83; padding-block: 18px; }
+.results-financial-table { margin: 16px 0; }
+.results-financial-table table { min-width: 580px; }
+.results-financial-table th small, .results-financial-table tfoot small { display: block; margin-top: 3px; }
+.results-financial-table tfoot { background: #e7f4f3; font-weight: 700; }
+.results-chart-point { border: 0; background: transparent; padding: 0; }
+.results-chart-point:hover, .results-chart-point:focus-visible { background: #e9f5f4; }
+.results-chart-point .results-chart-bars { display: block; }
+.results-chart-point small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px; }
+.results-chart-readout { margin: 6px 0; font-size: 13px; }
