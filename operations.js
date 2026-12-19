@@ -194,23 +194,24 @@ function creditableSales(){
  return data.sales.filter(sale=>sale.total>0&&!credited.has(sale.id)).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
-function registerCredit(form){
+async function registerCredit(form){
  if(!paymentMethods.includes(form.method))return 'Selecciona el medio de devolución.';
  const sale=creditableSales().find(entry=>entry.id===form.creditSource);
  if(!sale)return 'Selecciona una venta que todavía no tenga nota de crédito.';
  const id=globalThis.crypto.randomUUID();
  const createdAt=new Date().toISOString();
  const date=today(new Date(createdAt));
- data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,total:-sale.total,method:form.method,customer:sale.customer,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,total:-sale.total,method:form.method,customer:sale.customer,
   documentType:'Nota de crédito',creditOf:sale.id,lines:sale.lines,discountPercent:sale.discountPercent,discountAmount:sale.discountAmount});
  data.movements.push({name:'Nota de crédito · '+sale.lines.map(line=>line.name).join(', '),date,amount:-sale.total,saleId:id});
+ const saved=await save();
  creditSource='';
  saleDocumentType='Boleta';
  saleMethod='';
- return 'Nota de crédito registrada por '+clp(sale.total)+'. '+save();
+ return 'Nota de crédito registrada por '+clp(sale.total)+'. '+saved;
 }
 
-function registerSale(form) {
+async function registerSale(form) {
  if (!activeCashOpening(today())) return 'Abre la caja antes de registrar una venta.';
  if(form.documentType==='Nota de crédito')return registerCredit(form);
  if (!cart.length || !paymentMethods.includes(form.method)) return 'Completa la venta.';
@@ -236,19 +237,20 @@ function registerSale(form) {
   return {name:item.name,price:item.price,qty,discountAmount:saleDiscountAmount(runningSubtotal,percent)-previousDiscount,
    ...(item.product?{productCode:item.product.code,productCategory:item.product.category,unitCost:item.product.cost}:{})};
  });
- data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,total,method:form.method,discountPercent:percent,discountAmount:discount,
+ data.sales.push({id,date,createdAt,cashTurnId:activeCashOpening(date)?.id,operator:sharedMember?.display_name,total,method:form.method,discountPercent:percent,discountAmount:discount,
   documentType:saleDocumentTypes.includes(form.documentType)?form.documentType:'Boleta',customer:customer?.id,lines:saleLines});
  data.movements.push({name: 'Venta · ' + lines.map(l => l.item.name).join(', '), date, amount: total, saleId: id});
+ const saved=await save();
  cart = [];
  saleDiscount=0;
  saleCustomer = '';
  saleMethod = '';
  saleDocumentType = 'Boleta';
  saleQuery = '';
- return 'Venta registrada por ' + clp(total) + '. ' + save();
+ return 'Venta registrada por ' + clp(total) + '. ' + saved;
 }
 
-function operationSubmit(event) {
+async function operationSubmit(event) {
  const id = event.target.id;
  if (!['checkout', 'add-customer', 'add-task'].includes(id)) return;
  event.preventDefault();
@@ -262,16 +264,16 @@ function operationSubmit(event) {
   }else{
    message=f.documentType!=='Nota de crédito'&&saleTotal()!==displayedTotal
     ?'Cambió el precio de un artículo en otra pestaña. Revisa el total antes de confirmar.'
-    :registerSale(f);
+    :await registerSale(f);
   }
  }
  if (id === 'add-customer' && f.name.trim()) {
   data.customers.push({id: globalThis.crypto.randomUUID(), name: f.name.trim(), passes: []});
-  message = save();
+  message = await save();
  }
  if (id === 'add-task' && f.name.trim()) {
   data.tasks.push([f.name.trim(), false, f.assignee, f.shift, f.time]);
-  message = save();
+  message = await save();
  }
  render();
 }
@@ -288,7 +290,7 @@ function addSaleItem(key){
  return true;
 }
 
-function operationClick(event) {
+async function operationClick(event) {
  const d = event.target.closest('button')?.dataset;
  if (!d) return;
  if (d.showCart !== undefined) app.querySelector('.pos-checkout').focus();
@@ -313,13 +315,13 @@ function operationClick(event) {
   const p = data.customers.find(c => c.id === d.visit)?.passes[Number(d.pass)];
   if (p?.visits > 0 && p.expires >= today()) {
    p.visits--;
-   message = save();
+   message = await save();
    render();
   }
  }
  if (d.resolve) {
   if (!data.dismissedAlerts.includes(d.resolve)) data.dismissedAlerts.push(d.resolve);
-  message = save();
+  message = await save();
   render();
  }
 }
@@ -388,8 +390,8 @@ app.addEventListener('change', event => {
  }
  if (event.target.name === 'method') saleMethod = event.target.value;
 });
-app.addEventListener('submit', operationSubmit);
-app.addEventListener('click', operationClick);
+app.addEventListener('submit', handleWorkspaceAction(operationSubmit));
+app.addEventListener('click', handleWorkspaceAction(operationClick));
 
 paths.clases = 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16 M8 16l2-3 2 2 2-3 3 4';
 const classLevels = ['Principiante', 'Intermedio', 'Infantil'];
@@ -439,7 +441,7 @@ function classCard(lesson) {
   <button class="btn primary">Inscribir</button></form>` : ''}</section>`;
 }
 
-app.addEventListener('submit', event => {
+app.addEventListener('submit', handleWorkspaceAction(async event => {
  const form = event.target;
  if (form.id !== 'add-class' && !form.dataset.enrollClass) return;
  event.preventDefault();
@@ -463,19 +465,18 @@ app.addEventListener('submit', event => {
   }
   lesson.attendees.push(values.customer);
  }
- message = save();
+ message = await save();
  render();
-});
+}));
 
-app.addEventListener('click', event => {
+app.addEventListener('click', handleWorkspaceAction(async event => {
  const action = event.target.closest('[data-cancel-class]')?.dataset;
  if (!action) return;
  const lesson = data.classes.find(c => c.id === action.cancelClass);
  if (!lesson || classStarted(lesson)) return;
  lesson.attendees = lesson.attendees.filter(id => id !== action.customer);
- message = save();
+ message = await save();
  render();
-});
+}));
 
-render();
-scrollCashSection();
+startSharedWorkspace();

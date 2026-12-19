@@ -88,7 +88,7 @@ function openCashCounter(kind){
  dialog.innerHTML=`<header class="between"><h2>${opening?'Apertura':'Cierre'} de caja</h2><button type="button" class="btn" data-cash-dismiss>Cancelar</button></header>
   <form id="${opening?'open-cash':'close-cash'}" class="operation-form" data-expected-cash="${expected}" data-cash-turn="${esc(active?.id??'')}" data-cash-date="${date}">
    <p>${cashDate(date)}. La hora se registra al guardar.</p>
-   <label>Responsable<input name="operator" maxlength="80" required autocomplete="name"></label>
+   <label>Responsable<input name="operator" value="${esc(sharedMember?.display_name??'')}" maxlength="80" required autocomplete="name"></label>
    ${opening?`<fieldset class="cash-shift"><legend>Turno</legend><div class="row">
     ${Object.entries(cashShifts).map(([value,label])=>`<label><input type="radio" name="shift" value="${value}" required> ${label}</label>`).join('')}
    </div></fieldset>`:`<p>${cashShiftLabel(active.shift)}</p>`}
@@ -141,7 +141,7 @@ function cashJournalPage(){
   (b.opening?.createdAt??b.closure?.createdAt??'').localeCompare(a.opening?.createdAt??a.closure?.createdAt??''));
  return heading('Historial de aperturas y cierres','Revisa las jornadas registradas y descarga sus comprobantes.', '<a class="btn" href="#ventas">Volver a Ventas</a>')+
   `<section class="card"><div class="row cash-journal-counts"><strong>Aperturas: ${openings.length}</strong><strong>Cierres: ${data.closures.length}</strong></div>
-  <p class="muted">Historial guardado en este navegador.</p>
+  <p class="muted">${sharedMember?'Historial guardado en la base compartida.':'Historial guardado en este navegador.'}</p>
   ${cashJournalTable(rows)}</section>
   ${data.closures.length?`<details class="card operation-section"><summary>Detalle de cierres</summary>
    ${rows.filter(row=>row.closure).map(row=>cashClosureDetails(row.closure)).join('')}</details>`:''}
@@ -232,7 +232,7 @@ document.addEventListener('input',event=>{
  if(form.id==='close-cash')form.querySelector('[data-cash-difference]').textContent=cashDifference(total-Number(form.dataset.expectedCash));
 });
 
-document.addEventListener('submit',event=>{
+document.addEventListener('submit',handleWorkspaceAction(async event=>{
  const form=event.target;
  if(!['open-cash','close-cash'].includes(form.id))return;
  event.preventDefault();
@@ -269,7 +269,7 @@ document.addEventListener('submit',event=>{
  const records=opening?(data.cashOpenings??=[]):data.closures;
  const wasInMemory=changesOnlyInMemory;
  records.push(entry);
- const savedMessage=save();
+ const savedMessage=await save();
  if(changesOnlyInMemory){
   records.pop();
   changesOnlyInMemory=wasInMemory;
@@ -279,7 +279,7 @@ document.addEventListener('submit',event=>{
  message=savedMessage;
  render();
  showCashReport(opening?'apertura':'cierre',entry);
-});
+}));
 
 document.addEventListener('click',event=>{
  const button=event.target.closest('button');

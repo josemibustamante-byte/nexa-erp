@@ -128,7 +128,7 @@ app.addEventListener('change',event=>{
 
 orderDialog.addEventListener('click',event=>{if(event.target.closest('[data-order-close]'))orderDialog.close()});
 
-orderDialog.addEventListener('submit',event=>{
+orderDialog.addEventListener('submit',handleWorkspaceAction(async event=>{
  const form=event.target;
  if(form.id!=='order-editor')return;
  event.preventDefault();
@@ -162,7 +162,7 @@ orderDialog.addEventListener('submit',event=>{
   orderQuery='';
   orderStageFilter='';
  }
- message=(id?'Pedido actualizado. ':'Pedido creado. ')+save();
+ message=(id?'Pedido actualizado. ':'Pedido creado. ')+await save();
  orderDialog.close();
  render();
-});
+}));

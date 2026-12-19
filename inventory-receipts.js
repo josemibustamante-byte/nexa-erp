@@ -190,7 +190,7 @@ goodsDialog.addEventListener('submit',event=>{
  lookup.focus();
 });
 
-function finishGoodsReceipt(){
+async function finishGoodsReceipt(){
  if(!goodsLines.length)return;
  if(goodsDialog.querySelector('[name=lookup]').value.trim()){goodsError('Agrega el producto que estás ingresando o limpia su código antes de finalizar.');return;}
  refreshStoredWorkspace();
@@ -212,21 +212,21 @@ function finishGoodsReceipt(){
   movements.unshift({date:receipt.date,product:line.product,code:line.code,type:'in',quantity:line.quantity,note:movementNote,receiptId:receipt.id});
  }
  (data.goodsReceipts??=[]).unshift(receipt);
+ message='Recepción registrada. '+await save();
  goodsLines=[];
- message='Recepción registrada. '+save();
  goodsDialog.close();
  render();
  app.querySelector('[data-goods-open]').focus();
 }
 
-goodsDialog.addEventListener('click',event=>{
+goodsDialog.addEventListener('click',handleWorkspaceAction(async event=>{
  const button=event.target.closest('button');
  if(!button)return;
  if(button.hasAttribute('data-goods-close'))goodsDialog.close();
- if(button.hasAttribute('data-goods-save'))finishGoodsReceipt();
+ if(button.hasAttribute('data-goods-save'))await finishGoodsReceipt();
  if(button.hasAttribute('data-goods-line')){
   goodsLines.splice(Number(button.dataset.goodsLine),1);
   refreshGoodsLines();
   goodsDialog.querySelector('[name=lookup]').focus();
  }
-});
+}));

@@ -10,7 +10,7 @@
 </style>
 <link rel="stylesheet" href="dashboard.css?v=resultados-51">
 </head>
-<body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><div class="row"><span>Datos ficticios</span><a class="top-alert" href="#alertas" aria-label="Ver alertas">♧</a><b class="avatar" aria-label="Equipo NEXA">CB</b></div></header><main id="app"></main></div></div>
+<body><div class="shell"><aside><div class="brand"><span class="mark">N</span><div><b>NEXA</b><small>ASESORÍAS</small></div></div><nav id="nav" aria-label="Módulos"></nav><div class="workspace">Cangre Boulder</div></aside><div><header class="top"><strong>Cangre Boulder</strong><div class="row"><span id="workspace-mode">Datos ficticios</span><button class="btn" type="button" data-shared-exit hidden>Salir</button><a class="top-alert" href="#alertas" aria-label="Ver alertas">♧</a><b class="avatar" aria-label="Equipo NEXA">CB</b></div></header><main id="app"></main></div></div>
 <dialog id="editor"></dialog>
 <dialog id="order-dialog" aria-labelledby="order-dialog-title"></dialog>
 <dialog id="cash-count-dialog" class="cash-dialog" aria-label="Contador de efectivo"></dialog>
@@ -52,6 +52,7 @@ const initial={
  ],
  tasks:[['Apertura del local',true],['Revisión de stock',true],['Limpieza de baños',true],['Cierre de caja',false]]
 };
+const sharedStarterProducts=structuredClone(initial.products);
 const key='nexa-preview-v1';
 const demoProductCodes=new Set(initial.products.map(product=>product.code));
 const demoMovementKeys=new Set(initial.movements.map(move=>JSON.stringify([move.name,move.date,move.amount])));
@@ -72,10 +73,12 @@ const sampleBars=[
 ];
 for(const [code,name,stock,cost] of sampleBars){
  demoProductCodes.add(code);
+ sharedStarterProducts.push({code,name,stock,cost,category:'Snacks',min:5});
  if(!data.products.some(product=>product.code===code))data.products.push({code,name,stock,cost,category:'Snacks',min:5});
 }
 
-function save(){
+async function save(){
+ if(sharedMember)return saveSharedWorkspace();
  try {
   const snapshot=JSON.stringify(data);
   localStorage.setItem(key,snapshot);
@@ -88,6 +91,7 @@ function save(){
  }
 }
 function refreshStoredWorkspace(){
+ if(sharedMember)return;
  if(changesOnlyInMemory)return;
  try {
   const snapshot=localStorage.getItem(key);
@@ -225,6 +229,9 @@ function alertPage(){
  return heading('Alertas','Revisa los avisos de operación de Cangre Boulder.')+`<section class="card alert-stack">${alerts().join('')}${operationalAlerts()}</section>`;
 }
 function render(){
+ if(!sharedReady)return;
+ document.querySelector('#workspace-mode').textContent=sharedMember?'Base compartida · '+sharedMember.display_name:'Demo local';
+ document.querySelector('[data-shared-exit]').hidden=false;
  const selected=cashSection()?'ventas':location.hash.slice(1);
  page=Object.hasOwn(modules,selected)?selected:'inicio';
  if(['inicio','ventas','agenda','finanzas'].includes(page))refreshStoredWorkspace();
@@ -261,7 +268,7 @@ function openEditor(kind,code=''){
  editor.innerHTML=`<form data-kind="${kind}"><h2>${title}</h2>${fields}<div id="form-error" role="alert"></div><div class="row"><button type="button" class="btn" id="cancel">Cancelar</button><button class="btn primary">${kind==='scan'?'Buscar':'Guardar'}</button></div></form>`;
  editor.showModal();
 }
-editor.addEventListener('submit',e=>{
+editor.addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.target;
  const f=Object.fromEntries(new FormData(form));
@@ -294,7 +301,7 @@ editor.addEventListener('submit',e=>{
   if(!code)return error('Ingresa un código.');
   query=code;category='';inventoryPage=1;
  }
- message=kind==='scan'?'':save();
+ try{message=kind==='scan'?'':await save()}catch(failure){return error(failure.message)}
  editor.close();render();
 });
 editor.addEventListener('click',e=>{if(e.target.id==='cancel')editor.close()});
@@ -335,20 +342,22 @@ app.addEventListener('click',e=>{
 app.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;inventoryPage=1;app.querySelector('#inventory-results').innerHTML=inventoryResults()}
 });
-app.addEventListener('change',e=>{
+app.addEventListener('change',async e=>{
  if(e.target.id==='category'){category=e.target.value;inventoryPage=1;render();app.querySelector('#category').focus()}
  if(e.target.dataset.task!==undefined){
   const index=e.target.dataset.task;
-  data.tasks[index][1]=e.target.checked;message=save();render();app.querySelector(`[data-task="${index}"]`).focus();
+  data.tasks[index][1]=e.target.checked;try{message=await save()}catch(error){message=error.message}render();app.querySelector(`[data-task="${index}"]`).focus();
  }
 });
 window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,0);scrollCashSection()});
 </script>
-<script src="sales-documents.js?v=ventas-28"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="shared-workspace.js?v=1"></script>
+<script src="sales-documents.js?v=shared-29"></script>
 <script src="nexa-ai.js?v=11"></script>
-<script src="inventory-receipts.js?v=6"></script>
-<script src="cash-register.js?v=7"></script>
-<script src="orders.js?v=1"></script>
+<script src="inventory-receipts.js?v=7"></script>
+<script src="cash-register.js?v=8"></script>
+<script src="orders.js?v=2"></script>
 <script src="results-demo.js?v=2"></script>
 <script src="results.js?v=18"></script>
-<script src="operations.js?v=resultados-35"></script></body></html>
+<script src="operations.js?v=shared-36"></script></body></html>
