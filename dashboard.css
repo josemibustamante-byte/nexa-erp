@@ -662,3 +662,5 @@ form[data-kind="stock"] textarea {
 .order-breakdown summary { cursor: pointer; }
 .order-breakdown ul { margin: 8px 0; padding-inline-start: 20px; }
 .order-breakdown p { margin-top: 6px; white-space: pre-wrap; }
+
+.critical-stock-label { color: #b42335; }

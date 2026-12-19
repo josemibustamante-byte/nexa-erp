@@ -3,7 +3,7 @@
 const nexaHistoryKey = key + ':cangre-boulder:assistant';
 const nexaPrompts = [
  '¿Cuánto vendimos hoy?', 'Compara las ventas de este mes con el anterior',
- '¿Qué productos tienen poco stock?', 'Gráfico de ventas de los últimos seis meses'
+ '¿Qué productos tienen stock crítico?', 'Gráfico de ventas de los últimos seis meses'
 ];
 const micPath = 'M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M8 22h8';
 paths.microfono = micPath;
@@ -216,9 +216,9 @@ const nexaLocalProvider = {
    const rows=stockRisk(snapshot.products);
    const links=[{module:'inventario',label:'Ver productos por reponer'}];
    if (!snapshot.products.length) return {text:'No hay productos de inventario registrados fuera del catálogo de ejemplo.',links};
-   return {text:rows.length?'Productos agotados o por debajo de su stock mínimo.':'Los productos registrados están por encima o en su mínimo y ninguno está agotado.',
+   return {text:rows.length?'Productos agotados o por debajo de su umbral de stock crítico.':'Los productos registrados alcanzan o superan su umbral de stock crítico y ninguno está agotado.',
     cards:[['Productos por reponer',nexaNumber.format(rows.length)]],
-    ...(rows.length?{table:{columns:['Producto','Stock','Mínimo'],rows:rows.map(p=>[p.name,p.stock,p.min])}}:{}),links};
+    ...(rows.length?{table:{columns:['Producto','Stock','Stock crítico'],rows:rows.map(p=>[p.name,p.stock,p.min])}}:{}),links};
   }
   if (/gast|egres|caja|finanz|resultados|flujo|utilidad|ganancia|margen|rentabili|beneficio|ingreso/.test(q)) return nexaCashResponse(q,snapshot.movements,now);
   if (/vent|vend|factur|recaud|graf|cuanto.*(?:hicimos|entro)/.test(q)) return nexaProductSales(q,snapshot.sales,now)??nexaSalesAnalysis(q,snapshot.sales,now);

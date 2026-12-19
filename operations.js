@@ -340,7 +340,7 @@ async function operationClick(event) {
 }
 
 function operationalAlerts() {
- const stock = stockRisk().map(p => `<li class="between"><div><strong>${esc(p.name)}</strong><small> · ${p.stock} disponibles, mínimo ${p.min}</small></div><button class="btn" data-replenish="${esc(p.code)}">Reponer stock</button></li>`);
+ const stock = stockRisk().map(p => `<li class="between"><div><strong>${esc(p.name)}</strong><small> · ${p.stock} disponibles · Stock crítico: ${p.min}</small></div><button class="btn" data-replenish="${esc(p.code)}">Reponer stock</button></li>`);
  const memberships = data.customers.flatMap(c => c.passes
   .filter(p => passState(p) === 'Por vencer')
   .map(p => `<li class="between"><span>${esc(c.name)} · ${esc(p.name)} vence el ${esc(p.expires)}</span><a href="#clientes">Ver cliente</a></li>`));
