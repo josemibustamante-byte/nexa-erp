@@ -44,13 +44,17 @@ function cashReportButton(kind,entry,label='Ver comprobante'){
 
 function cashOpeningPanel(){
  const date=today(),opening=cashOpening(date);
- return `<section id="cash-opening" class="card cash-panel"><div class="between cash-panel-heading">
+ const closure=cashClosureFor(date,opening?.id);
+ return `<section id="cash-opening" class="card cash-panel"><div class="cash-panel-heading cash-opening-layout">
  <div><h2>Apertura de caja</h2>
  ${opening?`<p>${cashDate(date)} · ${cashTime(opening)} · ${cashShiftLabel(opening.shift)} · ${esc(opening.operator)} · Fondo ${clp(opening.total)}</p>`:
-  `<p>${cashDate(date)} · ${cashClosureFor(date)?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
- <div class="row">
-  ${opening?cashReportButton('apertura',opening):''}
+  `<p>${cashDate(date)} · ${closure?'Caja cerrada':'Pendiente de apertura'}</p>`}</div>
+ <div class="cash-primary-action">
   ${activeCashOpening(date)?'<button type="button" class="btn cash-close-action" data-close-cash-panel>Cierre de caja</button>':'<button type="button" class="btn cash-open-action" data-open-cash-panel>Apertura de caja</button>'}
+ </div>
+ <div class="row cash-opening-history">
+  ${opening?cashReportButton('apertura',opening,'Comprobante de apertura'):''}
+  ${closure?cashReportButton('cierre',closure,'Comprobante de cierre'):''}
   <a class="btn" href="#ventas/historial">Historial de aperturas y cierres</a>
  </div></div></section>`;
 }
@@ -66,15 +70,6 @@ function cashClosingTotals(opening){
 
 function cashDifference(amount){
  return amount===0?'Cuadra':(amount<0?'Faltan ':'Sobran ')+clp(Math.abs(amount));
-}
-
-function cashClosingPanel(){
- const date=today(),opening=cashOpening(date),closure=cashClosureFor(date,opening?.id);
- return `<section id="cash-closing" class="card operation-section cash-panel"><div class="between cash-panel-heading">
- <div><h2>Cierre de caja</h2><p>${closure?`Cerrada · ${cashShiftLabel(closure.shift??opening?.shift)} · ${cashTime(closure)}${closure.operator?' · '+esc(closure.operator):''} · ${cashDifference(closure.counted.Efectivo-closure.expected.Efectivo)}`:
-  activeCashOpening(date)?cashShiftLabel(opening.shift)+' · Cuenta el efectivo para cerrar la caja.':'Disponible después de abrir la caja.'}</p></div>
- ${closure?cashReportButton('cierre',closure):`<button type="button" class="btn cash-close-action" data-close-cash-panel ${activeCashOpening(date)?'':'disabled'}>Cerrar caja</button>`}
- </div></section>`;
 }
 
 function openCashCounter(kind){
@@ -218,7 +213,7 @@ function showCashReport(kind,entry){
 }
 
 function scrollCashSection(){
- const id={apertura:'cash-opening',cierre:'cash-closing'}[cashSection()];
+ const id={apertura:'cash-opening',cierre:'cash-opening'}[cashSection()];
  if(id)document.getElementById(id)?.scrollIntoView({block:'start'});
 }
 

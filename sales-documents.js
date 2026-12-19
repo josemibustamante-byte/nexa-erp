@@ -3,7 +3,7 @@
 const saleDocumentTypes=['Boleta','Factura','Nota de crédito'];
 const saleDocumentFiles=new Map();
 const saleTime=new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
-const historyFilters={from:today(),to:today(),type:'',query:'',method:'',recordedOnly:false};
+const historyFilters={from:today(),to:today(),type:'',query:'',method:'',seller:'',recordedOnly:false};
 const documentDb=new Promise((resolve,reject)=>{
  const request=indexedDB.open('nexa-sale-documents',1);
  request.onupgradeneeded=()=>request.result.createObjectStore('documents',{keyPath:'saleId'});
@@ -29,12 +29,13 @@ function saleDiscountDetail(sale){
 }
 
 function salesHistoryRows(){
- const {from,to,type,query,method}=historyFilters;
+ const {from,to,type,query,method,seller}=historyFilters;
  if(from&&to&&from>to)return '<tr><td colspan="6">La fecha inicial debe ser anterior o igual a la final.</td></tr>';
  const term=normalizeSaleText(query);
  const matches=[...data.sales].reverse().filter(sale=>{
   const documentType=saleDocumentFiles.get(sale.id)?.type??sale.documentType;
   return (!historyFilters.recordedOnly||isRecordedSale(sale))&&(!from||sale.date>=from)&&(!to||sale.date<=to)&&(!type||type===documentType)&&(!method||method===sale.method)&&
+   (!seller||seller===(sale.seller||sale.operator))&&
    (!term||sale.lines.some(line=>normalizeSaleText(line.name).includes(term)||
     [line.productCode,line.code].some(code=>code&&normalizeSaleText(code).includes(term))));
  }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt??'').localeCompare(a.createdAt??''));
@@ -59,6 +60,9 @@ function salesHistory(){
    <label>Tipo de documento <select name="type"><option value="">Todos</option>${saleDocumentTypes.map(type=>`<option ${type===historyFilters.type?'selected':''}>${type}</option>`).join('')}</select></label>
    <label>Buscar producto <input type="search" name="query" value="${esc(historyFilters.query)}" placeholder="Nombre o código"></label>
    <label>Forma de pago <select name="method"><option value="">Todas</option>${methods.map(method=>`<option ${method===historyFilters.method?'selected':''}>${esc(method)}</option>`).join('')}</select></label>
+   <label>Vendedor <select name="seller"><option value="">Todos</option>
+    ${saleSellers().map(name=>`<option ${name===historyFilters.seller?'selected':''}>${esc(name)}</option>`).join('')}
+   </select></label>
    <button type="submit" class="btn primary">Aplicar filtros</button>
    <button type="reset" class="btn">Limpiar</button>
    ${historyFilters.recordedOnly?'<small>Sin registros de ejemplo</small>':''}
@@ -149,7 +153,7 @@ app.addEventListener('reset',event=>{
  const wasRecordedOnly=historyFilters.recordedOnly;
  historyFilters.recordedOnly=false;
  if(wasRecordedOnly){
-  Object.assign(historyFilters,{from:'',to:'',type:'',query:'',method:''});
+  Object.assign(historyFilters,{from:'',to:'',type:'',query:'',method:'',seller:''});
   render();
   return;
  }

@@ -98,12 +98,11 @@ function salesPage() {
  const total = Object.values(expected).reduce((sum, value) => sum + value, 0);
  const checkout = activeCashOpening(date)?saleWorkspace():
   `<section class="card"><h2>Nueva venta</h2><p>Abre un turno de caja para registrar ventas.</p>
-  <button type="button" class="btn primary" data-open-cash-panel>Abrir caja</button></section>`;
+  </section>`;
  return heading('Ventas y caja', 'Registra ventas y cuadra el efectivo del turno.') +
   `<div class="cards sales-metrics">${metric('Ventas registradas hoy', clp(total), 'ventas')}${paymentMethods.map(m => metric(m, clp(expected[m]), 'finanzas')).join('')}</div>
   ${cashOpeningPanel()}
   ${checkout}
-  ${cashClosingPanel()}
   ${salesHistory()}`;
 }
 

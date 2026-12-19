@@ -620,3 +620,15 @@ form[data-kind="stock"] textarea {
 .btn.cash-open-action { background: #137a48; border-color: #137a48; color: white; }
 .btn.cash-close-action { background: #b42335; border-color: #b42335; color: white; }
 #sales-history, #results-cash, #results-goal-panel { scroll-margin-top: 16px; }
+
+.cash-opening-layout {
+ display: grid;
+ grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+ align-items: center;
+ gap: 12px;
+}
+.cash-opening-history { justify-content: flex-end; }
+@media (max-width: 760px) {
+ .cash-opening-layout { grid-template-columns: minmax(0,1fr) auto; }
+ .cash-opening-history { grid-column: 1 / -1; justify-content: flex-start; }
+}

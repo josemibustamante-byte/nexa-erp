@@ -407,7 +407,7 @@ function openNexaModule(link) {
  stopNexaVoice(true);
  if (nexaPanel.open) nexaPanel.close();
  if (link.module==='ventas') {
-  Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',method:'',recordedOnly:true});
+  Object.assign(historyFilters,{from:link.from,to:link.to,type:'',query:'',method:'',seller:'',recordedOnly:true});
  } else if (link.module==='finanzas') {
   showRecordedResults(link.month);
  } else if (link.module==='inventario') {
