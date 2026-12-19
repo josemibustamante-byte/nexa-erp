@@ -54,7 +54,7 @@ function cashOpeningPanel(){
  },null);
  return `<section id="cash-opening" class="card cash-panel"><div class="cash-panel-heading cash-opening-layout">
  <div><h2>Apertura de caja</h2>
- ${active?`<p>${cashDate(date)} · ${cashTime(active)} · ${cashShiftLabel(active.shift)} · ${esc(active.operator)} · Fondo contado ${clp(active.total)}</p>`:
+ ${active?`<p>${cashDate(date)} · ${cashTime(active)} · ${cashShiftLabel(active.shift)} · ${esc(active.operator)}</p>`:
   `<p>${cashDate(date)} · ${latestClosure?'Caja cerrada':'Pendiente de apertura'}</p>`}
  ${latestClosure?`<p><strong>Último cierre</strong> · ${cashDate(latestClosure.date)} · ${cashTime(latestClosure)}
   ${latestClosure.operator?' · '+esc(latestClosure.operator):''}${latestClosure.counted?.Efectivo!=null?' · Efectivo contado '+clp(latestClosure.counted.Efectivo):''}</p>`:''}</div>
