@@ -203,7 +203,7 @@ function customersPage() {
 
 function creditableSales(){
  const credited=new Set(data.sales.map(sale=>sale.creditOf));
- return data.sales.filter(sale=>sale.total>0&&!credited.has(sale.id)).sort((a,b)=>b.date.localeCompare(a.date));
+ return data.sales.filter(sale=>sale.total>0&&!sale.historicalImport&&!credited.has(sale.id)).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
 async function registerCredit(form){

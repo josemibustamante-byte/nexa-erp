@@ -43,11 +43,11 @@ function salesHistoryRows(){
   const file=saleDocumentFiles.get(sale.id);
   const id=esc(sale.id);
   const detail=sale.lines.map(line=>line.qty+' × '+line.name).join(', ');
-  const type=file?.type??sale.documentType??'Sin clasificar';
+  const type=sale.historicalImport?'Importación histórica':file?.type??sale.documentType??'Sin clasificar';
   const discount=saleDiscountDetail(sale);
-  return `<tr><td>${esc(sale.date)}<br><small>${sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td><td>${esc(detail)}${sale.operator?`<br><small>Registró ${esc(sale.operator)}</small>`:''}${sale.seller?`<br><small>Vendedor: ${esc(sale.seller)}</small>`:''}${discount?`<br><small>${esc(discount)}</small>`:''}</td>${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
-   <div class="row sale-document-actions"><button class="btn" data-document-view="${id}">Ver</button>
-   <button class="btn" data-document-download="${id}">Descargar</button></div></td></tr>`;
+  return `<tr><td>${esc(sale.date)}<br><small>${sale.monthlyAggregate?'Total mensual':sale.createdAt?saleTime.format(new Date(sale.createdAt)):'Sin hora registrada'}</small></td><td>${esc(detail)}${sale.operator?`<br><small>Registró ${esc(sale.operator)}</small>`:''}${sale.seller?`<br><small>Vendedor: ${esc(sale.seller)}</small>`:''}${discount?`<br><small>${esc(discount)}</small>`:''}</td>${td(sale.method)}${td(clp(sale.total))}${td(type)}<td>
+   ${sale.historicalImport?'<small>Sin comprobante individual</small>':`<div class="row sale-document-actions"><button class="btn" data-document-view="${id}">Ver</button>
+   <button class="btn" data-document-download="${id}">Descargar</button></div>`}</td></tr>`;
  }).join('')||'<tr><td colspan="6">No encontramos ventas con esos filtros.</td></tr>';
 }
 

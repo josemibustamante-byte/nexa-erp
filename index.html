@@ -183,7 +183,7 @@ function inventoryResults(){
  const pages=Math.max(1,Math.ceil(products.length/5));
  inventoryPage=Math.min(inventoryPage,pages);
  const start=(inventoryPage-1)*5;
- const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock crítico':'En stock',p.stock===0||p.stock<p.min)}</td><td>${clp(p.cost)}</td><td><strong>${clp(productSalePrice(p))}</strong><br>${inventoryMargin(p)}</td><td><div class="row"><button class="btn" data-price="${esc(p.code)}">Editar precio</button><button class="btn" data-move="${esc(p.code)}">Ajustar stock</button></div></td></tr>`).join('')||'<tr><td colspan="9">No hay productos que coincidan.</td></tr>';
+ const rows=products.slice(start,start+5).map(p=>`<tr><td><div class="product-name">${icon("inventario")}<strong>${esc(p.name)}</strong></div></td><td>${esc(p.code)}</td><td><span class="category-tag" data-kind="${esc(p.category)}">${esc(p.category)}</span></td><td class="${p.stock<p.min?'low-stock':''}">${p.stock}</td><td>${p.min}</td><td>${badge(p.stock===0?'Sin stock':p.stock<p.min?'Stock crítico':'En stock',p.stock===0||p.stock<p.min)}</td><td>${Number.isFinite(p.cost)?clp(p.cost):'—'}</td><td><strong>${clp(productSalePrice(p))}</strong><br>${inventoryMargin(p)}</td><td><div class="row"><button class="btn" data-price="${esc(p.code)}">Editar precio</button><button class="btn" data-move="${esc(p.code)}">Ajustar stock</button></div></td></tr>`).join('')||'<tr><td colspan="9">No hay productos que coincidan.</td></tr>';
  const headers=[['Producto','name'],['Código','code'],['Categoría'],['Stock actual','stock'],['Stock crítico','min'],['Estado'],['Costo unitario'],['Precio de venta'],['Acciones']];
  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de inventario"><table><thead><tr>${headers.map(([label,key])=>{
   const active=key&&key===inventorySort.key;
@@ -366,11 +366,11 @@ window.addEventListener('hashchange',()=>{message='';render();window.scrollTo(0,
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="minimarket-catalog.js?v=1"></script>
 <script src="shared-workspace.js?v=3"></script>
-<script src="sales-documents.js?v=shared-31"></script>
+<script src="sales-documents.js?v=shared-32"></script>
 <script src="nexa-ai.js?v=13"></script>
-<script src="inventory-receipts.js?v=7"></script>
-<script src="cash-register.js?v=13"></script>
+<script src="inventory-receipts.js?v=8"></script>
+<script src="cash-register.js?v=14"></script>
 <script src="orders.js?v=5"></script>
 <script src="results-demo.js?v=2"></script>
-<script src="results.js?v=20"></script>
-<script src="operations.js?v=shared-39"></script></body></html>
+<script src="results.js?v=21"></script>
+<script src="operations.js?v=shared-40"></script></body></html>

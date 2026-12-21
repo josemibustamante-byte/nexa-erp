@@ -36,7 +36,7 @@ function resultsSaleLines(workspace){
    const product=line.productCode?products.get(line.productCode):!service?byName.get(line.name):null;
    const category=line.productCategory??product?.category??service;
    const historical=Number.isFinite(line.unitCost);
-   const unitCost=historical?line.unitCost:product?.cost;
+   const unitCost=sale.historicalImport?null:historical?line.unitCost:product?.cost;
    const requiresCost=!service&&!credit;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
    return {date:sale.date,hour,saleId:sale.id,credit,name:line.name,productCode:line.productCode??product?.code??(service?'service:'+line.name:undefined),

@@ -4,6 +4,7 @@ const productSalePrice = product => product.price ?? Math.max(100, Math.ceil(pro
 const inventoryMarginFormat = new Intl.NumberFormat('es-CL',{style:'percent',maximumFractionDigits:1});
 
 function inventoryMargin(product){
+ if(!Number.isFinite(product.cost))return '<small class="muted">Sin costo registrado</small>';
  const price=productSalePrice(product);
  const margin=(price-product.cost)/price;
  const label=margin<0?'Bajo costo':margin<.30?'Margen bajo':'Margen';
@@ -66,7 +67,7 @@ function stockKardex(){
   else if(move.type==='in'||move.type==='out')row.adjustments+=(move.type==='in'?1:-1)*move.quantity;
  }
  for(const sale of data.sales){
-  if(!isRecordedSale(sale)||sale.creditOf||sale.documentType==='Nota de crédito'||sale.total<0)continue;
+  if(!isRecordedSale(sale)||sale.historicalImport||sale.creditOf||sale.documentType==='Nota de crédito'||sale.total<0)continue;
   for(const line of sale.lines){
    // Older tickets have names only. Services in those tickets never deducted inventory.
    if(!line.productCode&&plans.some(plan=>plan.name===line.name))continue;

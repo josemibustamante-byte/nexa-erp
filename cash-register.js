@@ -68,7 +68,7 @@ function cashOpeningPanel(){
 
 function cashClosingTotals(opening){
  const includeEarlier=!opening.id||opening.includeEarlierSales;
- const sales=data.sales.filter(sale=>sale.date===opening.date&&sale.method==='Efectivo'&&
+ const sales=data.sales.filter(sale=>!sale.historicalImport&&sale.date===opening.date&&sale.method==='Efectivo'&&
   (sale.cashTurnId?(sale.cashTurnId===opening.id):includeEarlier));
  const moves=includeEarlier?(data.cashDrawerMoves??[]).filter(entry=>entry.date===opening.date):[];
  const movementTotal=moves.reduce((sum,move)=>sum+move.amount,0);
