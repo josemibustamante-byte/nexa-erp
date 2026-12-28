@@ -153,7 +153,7 @@ const resultsComparisonHead=label=>`<colgroup><col class="results-comparison-nam
 function resultsComparisonCells(now,previous){
  const delta=now-previous;
  const direction=delta>0?'finance-positive':delta<0?'finance-negative':'';
- const percent=previous===0?'Sin base':resultsVariation(delta,previous);
+ const percent=delta===0?'Sin variación':previous===0?'Sin base':resultsVariation(delta,previous);
  return `${td(clp(now))}${td(clp(previous))}<td class="results-comparison-variation ${direction}"><strong>${resultsSigned(delta)}</strong><small>${percent}</small></td>`;
 }
 
@@ -436,22 +436,8 @@ function resultsHighlights(period,baseline){
   if(picks.length>=5)break;
   if(!picks.includes(row))picks.push(row);
  }
- const ideas=picks.map(row=>({kind:'product',item:row.code,topic:row.name,before:row.previous,after:row.now,
-  context:row===growth?'Mayor alza en ventas':row===decline?'Mayor caída en ventas':row.delta===0?'Ventas estables':'Variación en ventas',
-  action:'Ver comparación del producto'}));
- return `<section class="results-highlights results-integrated-highlights"><h3>Cambios destacados</h3>
-  ${ideas.length?`<div class="results-highlight-list">${ideas.map(idea=>{
-   const sample=Boolean(idea.example&&(!(idea.before>0)||idea.after===null));
-   const [before,after]=sample?idea.example:[idea.before,idea.after];
-   const delta=after-before;
-   const change=delta===0?'Sin variación':(delta>0?'↑ ':'↓ ')+
-    (before!==0?resultsPercent.format(Math.abs(delta/before)*100)+' %':resultsSigned(delta));
-   const direction=delta<0?'finance-negative':delta>0?'finance-positive':'';
-   return `<article>${idea.context?`<small class="results-highlight-context">${idea.context}</small>`:''}
-    <strong>${esc(idea.topic)}</strong> <strong class="${direction}">${change}</strong>${sample?' <small class="results-demo-tag">Ejemplo ficticio</small>':''}
-    <p>Pasó de ${clp(before)} a ${clp(after)}.${before===0&&delta!==0?' Sin ventas en la comparación.':''}</p>
-    <button type="button" class="btn" data-results-highlight="${idea.kind}" data-results-item="${esc(idea.item??'')}" data-results-example="${sample?'yes':''}">${idea.action} →</button></article>`;
-  }).join('')}</div>`:'<p>No hay ventas de productos para destacar en esta categoría.</p>'}
+ return `<section class="results-integrated-highlights"><h3>Cambios destacados</h3>
+  ${resultsProductComparison('Ventas netas por producto en ambos períodos.',picks)}
  </section>`;
 }
 
