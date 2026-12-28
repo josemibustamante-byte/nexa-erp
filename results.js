@@ -88,21 +88,42 @@ function summarizeResults(lines,from,to){
  return summary;
 }
 
-function resultsMetric(label,current,previous,kind='money'){
- const margin=kind==='margin';
- const display=value=>value===null?'Sin datos':margin?resultsPercent.format(value)+' %':clp(value);
- const difference=current!==null&&previous!==null?current-previous:null;
- const direction=difference>0?'finance-positive':difference<0?'finance-negative':'';
- const arrow=difference>0?'↑':difference<0?'↓':'';
- const change=difference===null?'':difference===0?'Sin variación':margin?
-  (difference>0?'+':'−')+resultsPercent.format(Math.abs(difference))+' pp':
-  resultsSigned(difference)+(previous!==0?' · '+resultsVariation(difference,previous):'');
- return `<article class="card results-metric ${kind==='result'?'results-highlight':''}">
-  <h2>${label}</h2><strong>${display(current)}</strong>
-  ${difference===null?'<small>Comparación no disponible</small>':
-   `<div class="results-metric-variation ${direction}">${arrow?`<span aria-hidden="true">${arrow}</span> `:''}${change}</div>
-   <small>Pasó de ${display(previous)} a ${display(current)}.</small>`}
- </article>`;
+const resultsKpiLabels={sales:'Ventas netas',cost:'Costo de venta',profit:'Resultado',margin:'Margen sobre ventas'};
+
+function resultsKpiRow(title,values,range=''){
+ return `<section class="results-kpi-row"><div class="between"><h2>${title}</h2>${range?`<small>${range}</small>`:''}</div>
+  <div class="cards results-kpis">${Object.entries(resultsKpiLabels).map(([key,label])=>
+   `<article class="card results-metric ${key==='profit'?'results-highlight':''}"><h3>${label}</h3>${values[key]}</article>`
+  ).join('')}</div></section>`;
+}
+
+function resultsPeriodValues(summary,incomplete){
+ return {
+  sales:incomplete&&!summary.count?null:summary.sales,
+  cost:incomplete?null:summary.cost,
+  profit:incomplete?null:summary.profit,
+  margin:incomplete?null:summary.margin
+ };
+}
+
+function resultsKpiRows(current,comparison,partial,partialCompare,filters){
+ const actual=resultsPeriodValues(current,partial.length>0);
+ const reference=resultsPeriodValues(comparison,partialCompare.length>0);
+ const rowValues=values=>Object.fromEntries(Object.entries(values).map(([key,value])=>[key,
+  `<strong>${value===null?'Sin datos':key==='margin'?resultsPercent.format(value)+' %':clp(value)}</strong>`]));
+ const variations=Object.fromEntries(Object.keys(resultsKpiLabels).map(key=>{
+  if(partial.length||partialCompare.length||actual[key]===null||reference[key]===null)
+   return [key,'<strong>Sin datos</strong>'];
+  const difference=actual[key]-reference[key];
+  const effect=key==='cost'?-difference:difference;
+  const tone=effect>0?'finance-positive':effect<0?'finance-negative':'';
+  const arrow=difference>0?'↑ ':difference<0?'↓ ':'';
+  const value=key==='margin'?(difference>0?'+':difference<0?'−':'')+resultsPercent.format(Math.abs(difference))+' pp':resultsSigned(difference);
+  return [key,`<strong class="${tone}">${arrow}${value}</strong>${key==='margin'?'':`<small>${resultsVariation(difference,reference[key])}</small>`}`];
+ }));
+ return resultsKpiRow('Período actual',rowValues(actual),resultsRange(filters.from,filters.to))+
+  resultsKpiRow('Período comparado',rowValues(reference),resultsRange(filters.compareFrom,filters.compareTo))+
+  resultsKpiRow('Variación',variations);
 }
 
 function resultsVariation(amount,base){
@@ -583,12 +604,8 @@ function finance(){
   <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
   ${resultsPeriodNotice(partial,'Período actual','current')}
   ${resultsPeriodNotice(partialCompare,'Período comparado','reference')}
-  <div class="cards results-kpis">
-   ${resultsMetric('Ventas netas',visibleSales(current,partial),comparable?comparison.sales:null)}
-   ${resultsMetric('Costo de venta',partial.length?null:current.cost,comparable?comparison.cost:null)}
-   ${resultsMetric('Resultado',partial.length?null:current.profit,comparable?comparison.profit:null,'result')}
-   ${resultsMetric('Margen sobre ventas',partial.length?null:current.margin,comparable?comparison.margin:null,'margin')}
-  </div><p class="muted results-note">${notes.join(' ')}</p>
+  ${resultsKpiRows(current,comparison,partial,partialCompare,resultsFilters)}
+  <p class="muted results-note">${notes.join(' ')}</p>
   ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades en el período actual</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
   ${comparable&&!simulation?resultsHighlights(period,baseline,category,current,comparison):''}
   <div class="results-grid results-comparison-grid">

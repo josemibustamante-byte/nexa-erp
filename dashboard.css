@@ -518,7 +518,7 @@ form[data-kind="stock"] textarea {
 #results-filter-error:empty { display: none; }
 .results-period, .results-note { margin: 11px 0; font-size: 13px; }
 .results-kpis { grid-template-columns: repeat(4,minmax(0,1fr)); }
-.results-metric h2 { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+.results-metric h3 { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
 .results-metric strong { display: block; font-size: clamp(20px,2.2vw,36px); overflow-wrap: anywhere; }
 .results-metric small { color: var(--muted); }
 .results-highlight { background: #e8f8f3; border-color: #ace0d3; color: #07695e; }
@@ -664,3 +664,6 @@ form[data-kind="stock"] textarea {
 .order-breakdown p { margin-top: 6px; white-space: pre-wrap; }
 
 .critical-stock-label { color: #b42335; }
+
+.results-kpi-row > .between { margin-bottom: 8px; flex-wrap: wrap; }
+.results-kpi-row .results-kpis { margin-bottom: 14px; }
