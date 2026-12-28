@@ -10,7 +10,8 @@ try{resultsDemo=sessionStorage.getItem(resultsViewPreference)!=='recorded';}catc
 let resultsImpactMode='drivers';
 let resultsExample='';
 let resultsProductFocus='';
-const resultsChartModes={monthly:'Mensual',daily:'Por día',hourly:'Por hora'};
+const resultsChartModes={weekday:'Por día de la semana',hourly:'Por hora',daily:'Por fecha'};
+const resultsWeekdays=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const resultsImpactModes={drivers:'Cambios del período',most:'Productos más vendidos',least:'Productos menos vendidos',waste:'Mermas registradas',products:'Comparar productos',ticket:'Aporte al ticket promedio'};
 const resultsPercent=new Intl.NumberFormat('es-CL',{maximumFractionDigits:1});
 const resultsDate=value=>value.split('-').reverse().join('/');
@@ -196,7 +197,7 @@ function resultsChartCell(row,previous,key){
 const resultsMoneySeries=['Ventas netas','Costo de venta','Resultado'];
 const resultsMoneyKeys=['sales','cost','profit'];
 const resultsMonthlyGoal=15000000;
-const resultsReports={monthly:'Ventas mensuales',analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
+const resultsReports={analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
 const resultsReportFilters={};
 
 function resultsBarChart(series,labels,keys,id,{variation=false}={}){
@@ -306,8 +307,15 @@ function resultsAnalysisSeries(lines,{from,to,mode}){
    return {label,fullLabel:label,...summarizeResults(grouped.get(key)??[],from,to)};
   });
  }
- if(mode==='monthly')return resultsMonthlySeries(lines,to.slice(0,7),
-  (Number(to.slice(0,4))-Number(from.slice(0,4)))*12+Number(to.slice(5,7))-Number(from.slice(5,7))+1);
+ if(mode==='weekday'){
+  const buckets=resultsWeekdays.map(()=>[]);
+  for(const line of lines){
+   const day=new Date(line.date+'T00:00:00Z').getUTCDay();
+   buckets[(day+6)%7].push(line);
+  }
+  return resultsWeekdays.map((day,index)=>({label:day.slice(0,3),fullLabel:day,
+   ...summarizeResults(buckets[index],from,to)}));
+ }
  const grouped=resultsGroupLines(lines,'date');
  const series=[];
  for(let day=from;day<=to;day=dateOffset(day,1)){
@@ -341,23 +349,35 @@ function resultsReportOutput(kind,state,allLines){
  const lines=resultsFilteredLines(allLines,state);
  if(kind==='goal')return '<p class="muted">Meta mensual de referencia de todo el negocio. Los filtros muestran el aporte de la selección a esa meta.</p>'+
   resultsGoalChart(lines,state.month,Number(state.span));
- if(kind==='monthly')return resultsBarChart(resultsMonthlySeries(lines,state.month,Number(state.span)),
-  resultsMoneySeries,resultsMoneyKeys,kind,{variation:true});
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
- const period=resultsInRange(lines,state.from,state.to);
- return (state.mode==='hourly'&&period.some(line=>!line.hour)?'<p class="muted">La vista por hora incluye las ventas con hora registrada.</p>':'')+
-  (state.mode!=='monthly'&&period.some(line=>line.monthlyAggregate)?'<p class="muted">Los totales mensuales no tienen desglose por día ni hora. Para verlos, agrupa por mes.</p>':'')+
-  resultsBarChart(resultsAnalysisSeries(state.mode==='monthly'?period:period.filter(line=>!line.monthlyAggregate),state),resultsMoneySeries,resultsMoneyKeys,kind);
+ const day=state.mode==='hourly'&&state.day>=state.from&&state.day<=state.to?state.day:'';
+ const from=day||state.from,to=day||state.to;
+ const period=lines.filter(line=>line.monthlyAggregate?line.date>=from&&line.date.slice(0,7)+'-01'<=to:resultsLineInRange(line,from,to));
+ const dated=period.filter(line=>!line.monthlyAggregate);
+ const eligible=state.mode==='hourly'?dated.filter(line=>line.hour):dated;
+ const notes=[
+  ...(state.mode==='weekday'?['Suma de cada día de la semana dentro del período.']:[]),
+  ...(state.mode==='hourly'?[day?'Horarios del '+resultsDate(day)+'.':'Cada barra horaria reúne las ventas de esa hora en todo el período.']:[]),
+  ...(period.some(line=>line.monthlyAggregate)?['Se excluyen los totales mensuales sin desglose por fecha.']:[]),
+  ...(state.mode==='hourly'&&dated.some(line=>!line.hour)?['Se excluyen las ventas sin hora registrada.']:[]),
+  ...(eligible.some(line=>line.estimatedDate)?['Incluye fechas y horas estimadas de la simulación.']:[])
+ ];
+ const context=notes.map(note=>`<p class="muted">${note}</p>`).join('');
+ if(!eligible.length)return context+'<p>No hay ventas con el detalle necesario para estos filtros.</p>';
+ const series=resultsAnalysisSeries(eligible,{...state,from,to});
+ const peak=series.reduce((best,row)=>row.sales>best.sales?row:best);
+ return context+(peak.sales>0?`<p><strong>Mayor venta neta:</strong> ${esc(peak.fullLabel)} · ${clp(peak.sales)}</p>`:'')+
+  resultsBarChart(series,resultsMoneySeries,resultsMoneyKeys,kind);
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
- const state=resultsReportFilters[kind]??={month,span:kind==='monthly'?'6':'1',category:'',product:'',
-  from:month+'-01',to:resultsMonthEnd(month),mode:'daily'};
- const spans=kind==='goal'?[1,6,12]:[1,6,12,24];
+ const state=resultsReportFilters[kind]??={month,span:'1',category:'',product:'',
+  from:month+'-01',to:resultsMonthEnd(month),mode:'weekday'};
+ const spans=[1,6,12];
  const heading=`<h2>${resultsReports[kind]}</h2>`;
  const panel=kind==='goal'?
   `<details id="results-goal-panel" class="card results-report" ${app.querySelector('#results-goal-panel')?.open?'open':''}><summary>${resultsReports[kind]}</summary>`:
-  `<section class="card results-report">${heading}`;
+  `<section class="card results-report results-sales-analysis">${heading}`;
  return `${panel}
   <form data-results-report="${kind}">
    <fieldset><legend>Período</legend><div class="results-classification">
@@ -367,6 +387,9 @@ function resultsReportPanel(kind,allLines,catalog,month){
     `<label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>`}
    </div></fieldset>
    ${kind==='analysis'?resultsModeSelect('results-analysis-mode','Agrupar ventas',resultsChartModes,state.mode):''}
+   ${kind==='analysis'?`<div data-results-hour-day ${state.mode==='hourly'?'':'hidden'}>
+    ${field('Fecha específica (opcional)','day','date','value="'+esc(state.day??'')+'" min="'+esc(state.from)+'" max="'+esc(state.to)+'"')}
+   </div>`:''}
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
@@ -825,10 +848,17 @@ app.addEventListener('change',event=>{
  if(form?.dataset.resultsReport){
   const kind=form.dataset.resultsReport;
   const state=Object.fromEntries(new FormData(form));
-  if(kind==='analysis')state.mode=form.querySelector('#results-analysis-mode').value;
-  if(field.name==='month'&&kind==='analysis'&&state.month){
-   form.elements.from.value=state.from=state.month+'-01';
-   form.elements.to.value=state.to=resultsMonthEnd(state.month);
+  if(kind==='analysis'){
+   state.mode=form.querySelector('#results-analysis-mode').value;
+   if(field.name==='month'&&state.month){
+    form.elements.from.value=state.from=state.month+'-01';
+    form.elements.to.value=state.to=resultsMonthEnd(state.month);
+   }
+   const day=form.elements.day;
+   day.min=state.from;
+   day.max=state.to;
+   if(state.day&&(state.day<state.from||state.day>state.to))day.value=state.day='';
+   day.closest('[data-results-hour-day]').hidden=state.mode!=='hourly';
   }
   if(!state.month)return;
   const {allLines,catalog}=resultsContext();
