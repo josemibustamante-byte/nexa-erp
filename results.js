@@ -290,15 +290,6 @@ function resultsFilteredLines(lines,{category,product,frequency}){
  return lines.filter(line=>(!category||line.category===category)&&(!product||line.productCode===product)&&(!frequency||line.frequency===frequency));
 }
 
-function resultsMonthlySeries(lines,month,span){
- return Array.from({length:span},(_,index)=>{
-  const key=shiftMonth(month,index-span+1),prior=shiftMonth(key,-1);
-  return {label:financeLabel(key,'short'),fullLabel:financeLabel(key),
-   ...summarizeResults(lines,key+'-01',resultsMonthEnd(key)),
-   previous:summarizeResults(lines,prior+'-01',resultsMonthEnd(prior))};
- });
-}
-
 function resultsGroupLines(lines,key){
  const groups=new Map();
  for(const line of lines){
@@ -335,19 +326,30 @@ function resultsAnalysisSeries(lines,{from,to,mode}){
  return series;
 }
 
-function resultsGoalChart(lines,month,span){
- const buckets=span===1?Array.from({length:Math.ceil(Number(resultsMonthEnd(month).slice(8))/7)},(_,index)=>{
-  const from=dateOffset(month+'-01',index*7);
-  const to=[dateOffset(from,6),resultsMonthEnd(month)].sort()[0];
-  return {label:'Semana '+(index+1),fullLabel:resultsRange(from,to),...summarizeResults(lines,from,to),
-   target:resultsMonthlyGoal*(Number(to.slice(8))-Number(from.slice(8))+1)/Number(resultsMonthEnd(month).slice(8))};
- }):resultsMonthlySeries(lines,month,span).map(row=>({...row,target:resultsMonthlyGoal}));
+const resultsGoalModes={weekly:'Por semana',monthly:'Por mes'};
+
+function resultsGoalChart(lines,{from,to,mode}){
+ const buckets=[];
+ for(let start=from;start<=to;){
+  const month=start.slice(0,7),monthEnd=resultsMonthEnd(month);
+  const end=(mode==='weekly'?[dateOffset(start,6),monthEnd,to]:[monthEnd,to]).sort()[0];
+  buckets.push({start,end,label:mode==='weekly'?'Semana '+(buckets.length+1):financeLabel(month,'short'),
+   fullLabel:resultsRange(start,end),
+   target:resultsMonthlyGoal*(Number(end.slice(8))-Number(start.slice(8))+1)/Number(monthEnd.slice(8))});
+  start=dateOffset(end,1);
+ }
+ const months=new Set(buckets.filter(({start,end})=>start.slice(8)!=='01'||end!==resultsMonthEnd(start.slice(0,7)))
+  .map(({start})=>start.slice(0,7)));
+ const estimated=lines.some(line=>line.monthlyAggregate&&months.has(line.date.slice(0,7)));
+ const reportLines=estimated?estimateMonthlySaleDates(lines,months):lines;
  let sales=0,target=0;
- const series=buckets.map(row=>({...row,sales:(sales+=row.sales),target:Math.round(target+=row.target)}));
- target=resultsMonthlyGoal*span;
+ const series=buckets.map(row=>({...row,sales:(sales+=summarizeResults(reportLines,row.start,row.end).sales),
+  target:Math.round(target+=row.target)}));
+ target=Math.round(target);
  const pct=sales/target*100;
  const amount=sales-target;
- return resultsBarChart(series,['Ventas acumuladas','Meta acumulada'],['sales','target'],'goal')+
+ return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
+  resultsBarChart(series,['Ventas acumuladas','Meta acumulada'],['sales','target'],'goal')+
   `<div class="results-goal-kpis">
    ${[['Venta actual',clp(sales)],['Meta del período',clp(target)],['Variación en pesos',resultsSigned(amount),amount<0?'finance-negative':'finance-positive'],
     ['Cumplimiento',resultsPercent.format(pct)+' %'],['Pendiente',resultsPercent.format(Math.max(0,100-pct))+' %']].map(([label,value,tone])=>
@@ -357,9 +359,9 @@ function resultsGoalChart(lines,month,span){
 
 function resultsReportOutput(kind,state,allLines){
  const lines=resultsFilteredLines(allLines,state);
- if(kind==='goal')return '<p class="muted">Meta mensual de referencia de todo el negocio. Los filtros muestran el aporte de la selección a esa meta.</p>'+
-  resultsGoalChart(lines,state.month,Number(state.span));
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
+ if(kind==='goal')return '<p class="muted">Meta mensual de referencia de todo el negocio, proporcional a los días elegidos. Los filtros muestran el aporte de la selección a esa meta.</p>'+
+  resultsGoalChart(lines,state);
  const {from,to}=state;
  const reportLines=addHistoricalAnalysisTimes(lines,from,to);
  const period=reportLines.filter(line=>line.monthlyAggregate?line.date>=from&&line.date.slice(0,7)+'-01'<=to:resultsLineInRange(line,from,to));
@@ -382,29 +384,25 @@ function resultsReportOutput(kind,state,allLines){
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
- const state=resultsReportFilters[kind]??={month,span:'1',category:'',product:'',
-  from:month+'-01',to:resultsMonthEnd(month),mode:'weekday'};
- const spans=[1,6,12];
+ const state=resultsReportFilters[kind]??={category:'',product:'',
+  from:month+'-01',to:resultsMonthEnd(month),mode:kind==='goal'?'weekly':'weekday'};
+ const modes=kind==='goal'?resultsGoalModes:resultsChartModes;
  const heading=`<h2>${resultsReports[kind]}</h2>`;
  const panel=kind==='goal'?
   `<details id="results-goal-panel" class="card results-report" ${app.querySelector('#results-goal-panel')?.open?'open':''}><summary>${resultsReports[kind]}</summary>`:
   `<section class="card results-report results-sales-analysis">${heading}`;
  return `${panel}
   <form data-results-report="${kind}">
-   ${kind==='analysis'?`<div class="results-analysis-period-controls">
+   <div class="results-analysis-period-controls">
     <fieldset><legend>Período</legend>
     ${resultsRangePicker('Elegir fechas','from','to',state.from,state.to,true)}
     </fieldset>
     <fieldset><legend>Agrupación</legend>
-    <select id="results-analysis-mode" aria-label="Agrupación">
-     ${Object.entries(resultsChartModes).map(([value,label])=>`<option value="${value}" ${value===state.mode?'selected':''}>${label}</option>`).join('')}
+    <select name="mode" id="results-${kind}-mode" aria-label="Agrupación">
+     ${Object.entries(modes).map(([value,label])=>`<option value="${value}" ${value===state.mode?'selected':''}>${label}</option>`).join('')}
     </select>
     </fieldset>
-   </div>`:
-    `<fieldset><legend>Período</legend><div class="results-classification">
-     ${field('Mes','month','month','value="'+esc(state.month)+'"')}
-     <label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>
-    </div></fieldset>`}
+   </div>
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
@@ -866,8 +864,6 @@ app.addEventListener('change',event=>{
  if(form?.dataset.resultsReport){
   const kind=form.dataset.resultsReport;
   const state=Object.fromEntries(new FormData(form));
-  if(kind==='analysis')state.mode=form.querySelector('#results-analysis-mode').value;
-  if(kind==='goal'&&!state.month)return;
   const {allLines,catalog}=resultsContext();
   if(classificationChanged){
    state.product='';

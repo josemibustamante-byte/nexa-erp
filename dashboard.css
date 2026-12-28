@@ -693,11 +693,11 @@ form[data-kind="stock"] textarea {
 
 .results-sales-analysis { grid-column: 1 / -1; }
 
-.results-sales-analysis #results-analysis-mode,
-.results-sales-analysis [data-range-open] { font-size: 14px; }
-.results-sales-analysis #results-analysis-mode,
-.results-sales-analysis [data-range-open] { min-height: 42px; }
-.results-sales-analysis [data-range-open] { width: 100%; text-align: left; white-space: normal; }
+.results-analysis-period-controls select,
+.results-analysis-period-controls [data-range-open] { font-size: 14px; }
+.results-analysis-period-controls select,
+.results-analysis-period-controls [data-range-open] { min-height: 42px; }
+.results-analysis-period-controls [data-range-open] { width: 100%; text-align: left; white-space: normal; }
 .results-sales-analysis .results-bar-0 { left: 25%; width: 50%; }
 
 .results-analysis-period-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
