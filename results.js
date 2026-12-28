@@ -36,7 +36,7 @@ function resultsClassFrequency(name){
 }
 
 function resultsLineCategory(category,name){
- const normalized=normalizeSaleText(category??'');
+ const normalized=normalizeSaleText(category||'');
  if(/^(bebida|bebidas|agua|aguas|alcohol|bebidas sin alcohol|bebidas alcoholicas|jugos)$/.test(normalized))return 'Bebidas';
  if(normalized==='membresias'&&/\btickets?\b/.test(normalizeSaleText(name)))return 'Tickets';
  return category||'Sin clasificar';
@@ -58,26 +58,31 @@ function resultsSaleLines(workspace){
    const name=category==='Arriendo'&&sale.monthlyAggregate?'Arriendo · sin desglose':line.name;
    const code=line.productCode??product?.code??'recorded:'+category+':'+normalizeSaleText(name);
    const historical=Number.isFinite(line.unitCost);
-   const unitCost=sale.historicalImport?null:historical?line.unitCost:product?.cost;
    const requiresCost=!service&&!credit;
+   const registeredCost=historical?line.unitCost:sale.historicalImport?null:product?.cost;
+   const assumedCost=requiresCost&&!Number.isFinite(registeredCost)&&(line.productCode||product)?
+    approximateUnitCost(line.price,category):null;
+   const unitCost=Number.isFinite(registeredCost)?registeredCost:assumedCost;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
    return {date:sale.date,hour,saleId:sale.id,credit,name,productCode:code,monthlyAggregate:sale.monthlyAggregate===true,
     summaryOnly:Boolean(sale.monthlyAggregate&&!line.productCode),frequency:category==='Clases'?resultsClassFrequency(name):'',
     units:line.qty*(credit?-1:1),category,amount,
     cost:requiresCost&&Number.isFinite(unitCost)?unitCost*line.qty:0,
-    estimated:requiresCost&&!historical&&Number.isFinite(unitCost),
+    estimated:requiresCost&&!historical&&Number.isFinite(registeredCost),
+    assumedCost:assumedCost!==null,
     unknown:requiresCost&&!Number.isFinite(unitCost)};
   });
  });
 }
 
 function summarizeResults(lines,from,to){
- const summary={sales:0,cost:0,estimated:0,unknown:0,count:0,groups:new Map()};
+ const summary={sales:0,cost:0,estimated:0,assumed:0,unknown:0,count:0,groups:new Map()};
  for(const line of lines){
   if(!resultsLineInRange(line,from,to))continue;
   summary.sales+=line.amount;
   summary.cost+=line.cost;
   summary.estimated+=Number(line.estimated);
+  summary.assumed+=Number(Boolean(line.assumedCost));
   summary.unknown+=Number(line.unknown);
   summary.count++;
   summary.groups.set(line.category,(summary.groups.get(line.category)??0)+line.amount);
@@ -90,10 +95,10 @@ function summarizeResults(lines,from,to){
 
 const resultsKpiLabels={sales:'Ventas netas',cost:'Costo de venta',profit:'Resultado',margin:'Margen sobre ventas'};
 
-function resultsKpiRow(title,values,range=''){
- return `<section class="results-kpi-row"><div class="between"><h2>${title}</h2>${range?`<small>${range}</small>`:''}</div>
+function resultsKpiRow(title,values,range='',compact=false){
+ return `<section class="results-kpi-row ${compact?'results-kpi-delta':''}"><div class="between"><h2>${title}</h2>${range?`<small>${range}</small>`:''}</div>
   <div class="cards results-kpis">${Object.entries(resultsKpiLabels).map(([key,label])=>
-   `<article class="card results-metric ${key==='profit'?'results-highlight':''}"><h3>${label}</h3>${values[key]}</article>`
+   `<article class="card results-metric ${key==='profit'?'results-highlight':''}"><h3>${label}</h3><div class="results-kpi-value">${values[key]}</div></article>`
   ).join('')}</div></section>`;
 }
 
@@ -123,7 +128,7 @@ function resultsKpiRows(current,comparison,partial,partialCompare,filters){
  }));
  return resultsKpiRow('Período actual',rowValues(actual),resultsRange(filters.from,filters.to))+
   resultsKpiRow('Período comparado',rowValues(reference),resultsRange(filters.compareFrom,filters.compareTo))+
-  resultsKpiRow('Variación',variations);
+  resultsKpiRow('Variación',variations,'',true);
 }
 
 function resultsVariation(amount,base){
@@ -581,6 +586,7 @@ function finance(){
   'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo de venta considera solo productos de inventario vendidos.',
   ...(allLines.some(line=>line.monthlyAggregate)?['Los totales históricos mensuales se incluyen al seleccionar el mes completo. Arriendos y clases sueltas de caja figuran como totales cuando el archivo no trae el detalle.']:[]),
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
+  ...(current.assumed||comparison.assumed?['Costos estimados para productos sin costo histórico: 35 % del precio para bebidas, 30 % para snacks y 33 % para los demás productos.']:[]),
   ...(current.unknown||comparison.unknown?['Faltan costos unitarios históricos. El costo, el resultado y el margen de esos períodos quedan sin datos.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
@@ -590,7 +596,7 @@ function finance(){
   `${resultsDemo?`<div class="card results-demo-banner"><strong>Demostración · Datos ficticios</strong><span>${resultsRange(workspace.from,workspace.to)} · 24 meses completos</span></div>`:''}
   ${simulation?`<div class="card results-demo-banner">
    <strong>Simulación · Productos del histórico</strong>
-   <span>Los totales mensuales son los del Excel. Fechas, horas y costos son supuestos de prueba. Costo estimado: 60 % para bebidas y 55 % para snacks, sobre el precio promedio del último mes con ventas del producto.</span>
+   <span>Los totales mensuales son los del Excel. Fechas, horas y costos son supuestos de prueba. Costo estimado: 35 % para bebidas, 30 % para snacks y 33 % para otros productos, sobre el precio promedio del último mes con ventas del producto.</span>
    <button type="button" class="btn" data-results-download-simulation>Descargar CSV de la simulación</button>
   </div>`:''}
   <form id="results-filters" class="card results-filters">

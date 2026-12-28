@@ -11,6 +11,12 @@ function canSimulateProduct(line){
   Number.isSafeInteger(line.units)&&line.units>0&&Number.isSafeInteger(line.amount)&&line.amount>=0;
 }
 
+function approximateUnitCost(unitPrice,category){
+ if(!Number.isFinite(unitPrice)||unitPrice<0)return null;
+ const rate=category==='Bebidas'?.35:category==='Snacks'?.30:.33;
+ return Math.round(unitPrice*rate);
+}
+
 function simulateProductSales(lines){
  const source=lines.filter(canSimulateProduct);
  const latest=new Map();
@@ -18,8 +24,7 @@ function simulateProductSales(lines){
   if(!latest.has(line.productCode)||latest.get(line.productCode).date<line.date)latest.set(line.productCode,line);
  }
  const costs=new Map([...latest].map(([code,line])=>{
-  const rate=line.category==='Bebidas'?.60:line.category==='Snacks'?.55:.60;
-  return [code,Math.round(line.amount/line.units*rate)];
+  return [code,approximateUnitCost(line.amount/line.units,line.category)];
  }));
  return source.flatMap(line=>{
   const month=line.date.slice(0,7);
