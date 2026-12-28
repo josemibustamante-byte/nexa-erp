@@ -80,7 +80,8 @@ function summarizeResults(lines,from,to){
   summary.count++;
   summary.groups.set(line.category,(summary.groups.get(line.category)??0)+line.amount);
  }
- summary.profit=summary.unknown?null:summary.sales-summary.cost;
+ if(summary.unknown)summary.cost=null;
+ summary.profit=summary.cost===null?null:summary.sales-summary.cost;
  summary.margin=summary.profit!==null&&summary.sales>0?summary.profit/summary.sales*100:null;
  return summary;
 }
@@ -102,10 +103,10 @@ function resultsMetric(label,current,previous,kind='money'){
  </article>`;
 }
 
-function resultsVariation(amount,base,example){
+function resultsVariation(amount,base){
+ if(!base)return amount===0?'0 %':'Sin base porcentual';
  const sign=amount>0?'+':amount<0?'−':'';
- const percent=base?Math.abs(amount/base)*100:amount===0?0:example;
- return sign+resultsPercent.format(percent)+' %'+(!base&&amount!==0?' · Ejemplo':'');
+ return sign+resultsPercent.format(Math.abs(amount/base)*100)+' %';
 }
 
 const resultsComparisonHead=label=>`<colgroup><col class="results-comparison-name"></colgroup><colgroup span="2"></colgroup><colgroup><col></colgroup>
@@ -126,19 +127,20 @@ function resultsComparison(current,comparison,detail){
   return [name,(current.groups.get(name)??0)-base,base];
  });
  const costDelta=comparison.cost-current.cost;
- const items=[...deltas.filter(([,amount])=>amount!==0),['Costo de venta',costDelta,comparison.cost]].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ const costs=current.cost!==null&&comparison.cost!==null&&costDelta!==0?[['Costo de venta',costDelta,comparison.cost]]:[];
+ const items=[...deltas.filter(([,amount])=>amount!==0),...costs].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
  const impact=current.profit!==null&&comparison.profit!==null?current.profit-comparison.profit:null;
  return {
   drivers:`<section class="card" id="results-impact"><div class="between results-chart-head"><h2>Qué movió el resultado</h2>
    ${resultsModeSelect('results-impact-mode','Ver análisis',resultsImpactModes,resultsImpactMode)}</div>
    ${resultsImpactMode==='drivers'?`<p class="muted">Hasta cinco cambios con mayor impacto. El total considera todos los cambios.</p>
-   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base],index)=>{
+   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base])=>{
     const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
     return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
-     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base,[12.5,8.4,19.2,6.3,4.8][index%5])}</small></span></li>`;
+     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base)}</small></span></li>`;
    }).join('')}</ul>
    <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
-    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit,9.4)}</small>`}</span></p>`:detail}</section>`,
+    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit)}</small>`}</span></p>`:detail}</section>`,
   breakdown:`<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}><summary>Ventas por línea de negocio</summary>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
    ${resultsComparisonHead('Categoría o línea')}<tbody>
@@ -523,16 +525,36 @@ function resultsContext(){
  return {workspace,allLines,catalog,lines,period,baseline};
 }
 
+function resultsIncompleteMonths(lines,from,to){
+ return [...new Set(lines.filter(line=>line.monthlyAggregate&&line.date>=from&&
+  line.date.slice(0,7)+'-01'<=to&&!resultsLineInRange(line,from,to)).map(line=>line.date.slice(0,7)))].sort();
+}
+
+function resultsPeriodNotice(months,label,period){
+ if(!months.length)return '';
+ return `<div class="card operation-section" role="status">
+  <strong>${label} incompleto para datos mensuales</strong>
+  <p>Quedó fuera el total de ${esc(months.map(month=>financeLabel(month)).join(', '))}. El archivo no trae ventas diarias para ese total.</p>
+  <button type="button" class="btn" data-results-expand-period="${period}">Incluir mes${months.length===1?'':'es'} completo${months.length===1?'':'s'}</button>
+ </div>`;
+}
+
 function finance(){
  const {workspace,allLines,catalog,lines,period,baseline}=resultsContext();
  const {category,product,from,to,compareFrom,compareTo}=resultsFilters;
  const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
- const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace));
+ const partial=resultsIncompleteMonths(lines,from,to);
+ const partialCompare=resultsIncompleteMonths(lines,compareFrom,compareTo);
+ const comparable=!partial.length&&!partialCompare.length;
+ const {drivers,breakdown}=comparable?resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace)):{};
+ const visibleSales=(summary,months)=>months.length&&!summary.count?null:summary.sales;
+ const units=product&&period.length&&!period.some(line=>line.summaryOnly)?period.reduce((sum,line)=>sum+line.units,0):null;
+ const referenceUnits=product&&baseline.length&&!baseline.some(line=>line.summaryOnly)?baseline.reduce((sum,line)=>sum+line.units,0):null;
  const notes=[
   'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo de venta considera solo productos de inventario vendidos.',
   ...(allLines.some(line=>line.monthlyAggregate)?['Los totales históricos mensuales se incluyen al seleccionar el mes completo. Arriendos y clases sueltas de caja figuran como totales cuando el archivo no trae el detalle.']:[]),
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
-  ...(current.unknown||comparison.unknown?['Hay líneas sin costo identificable. Se muestra el costo conocido y se omite el resultado del período incompleto.']:[])
+  ...(current.unknown||comparison.unknown?['Faltan costos unitarios históricos. El costo, el resultado y el margen de esos períodos quedan sin datos.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
   `<div class="row">${resultsDemo?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
@@ -547,26 +569,44 @@ function finance(){
   <button class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
   </form>
   <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
+  ${resultsPeriodNotice(partial,'Período actual','current')}
+  ${resultsPeriodNotice(partialCompare,'Período comparado','reference')}
   <div class="cards results-kpis">
-   ${resultsMetric('Ventas netas',current.sales,comparison.sales)}
-   ${resultsMetric('Costo de venta',current.cost,comparison.cost)}
-   ${resultsMetric('Resultado',current.profit,comparison.profit,'result')}
-   ${resultsMetric('Margen sobre ventas',current.margin,comparison.margin,'margin')}
+   ${resultsMetric('Ventas netas',visibleSales(current,partial),comparable?comparison.sales:null)}
+   ${resultsMetric('Costo de venta',partial.length?null:current.cost,comparable?comparison.cost:null)}
+   ${resultsMetric('Resultado',partial.length?null:current.profit,comparable?comparison.profit:null,'result')}
+   ${resultsMetric('Margen sobre ventas',partial.length?null:current.margin,comparable?comparison.margin:null,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
-  ${resultsHighlights(period,baseline,category,current,comparison)}
+  ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades en el período actual</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
+  ${comparable?resultsHighlights(period,baseline,category,current,comparison):''}
   <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
-    {...current,label:'Actual',fullLabel:'Actual · '+resultsRange(from,to),previous:comparison},
-    {...comparison,label:'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}
-   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:true})}</section>${drivers}
+    {...current,sales:visibleSales(current,partial),cost:partial.length?null:current.cost,profit:partial.length?null:current.profit,label:partial.length?'Actual parcial':'Actual',fullLabel:'Actual · '+resultsRange(from,to),previous:comparable?comparison:null},
+    {...comparison,sales:visibleSales(comparison,partialCompare),cost:partialCompare.length?null:comparison.cost,profit:partialCompare.length?null:comparison.profit,label:partialCompare.length?'Comparado parcial':'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}
+   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:true})}</section>${drivers??''}
   </div>
   <hr class="results-separator">
-  ${resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace))}
+  ${comparable?resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace)):''}
   <div class="results-reports">${Object.keys(resultsReports).map(kind=>resultsReportPanel(kind,allLines,catalog,resultsDemo?workspace.endMonth:today().slice(0,7))).join('')}</div>
   ${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}
-  ${breakdown}`;
+  ${breakdown??''}`;
 }
+
+app.addEventListener('click',event=>{
+ const button=event.target.closest('[data-results-expand-period]');
+ if(!button)return;
+ const {lines}=resultsContext();
+ const [start,end]=button.dataset.resultsExpandPeriod==='current'?['from','to']:['compareFrom','compareTo'];
+ const months=resultsIncompleteMonths(lines,resultsFilters[start],resultsFilters[end]);
+ if(!months.length)return;
+ const monthStart=months[0]+'-01',monthEnd=resultsMonthEnd(months.at(-1));
+ resultsFilters={...resultsFilters,
+  [start]:monthStart<resultsFilters[start]?monthStart:resultsFilters[start],
+  [end]:monthEnd>resultsFilters[end]?monthEnd:resultsFilters[end]};
+ render();
+ app.querySelector('#results-filters').elements.namedItem(end).focus({preventScroll:true});
+});
 
 app.addEventListener('submit',event=>{
  if(event.target.id!=='results-filters')return;
