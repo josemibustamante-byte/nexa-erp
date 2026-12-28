@@ -677,3 +677,10 @@ form[data-kind="stock"] textarea {
 .results-integrated-highlights { margin: 10px 0 16px; }
 .results-integrated-highlights .results-highlight-list { grid-template-columns: minmax(0,1fr); }
 .results-integrated-highlights h3 { margin: 0 0 8px; }
+
+.results-range-calendar { width: min(340px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 12px; padding: 16px; color: inherit; }
+.results-range-calendar::backdrop { background: rgb(13 31 48 / 45%); }
+.results-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin-bottom: 12px; }
+.results-calendar-days button { min-height: 36px; border: 1px solid transparent; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
+.results-calendar-days button:hover { border-color: #087f83; }
+.results-calendar-days button[aria-pressed="true"] { background: #d9f4ef; color: #075c60; }

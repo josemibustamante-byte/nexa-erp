@@ -566,11 +566,9 @@ function finance(){
   </div>`:''}
   <form id="results-filters" class="card results-filters">
   <fieldset data-main-classification><legend>Clasificación</legend>${resultsClassification(catalog,resultsFilters)}</fieldset>
-  <fieldset><legend>Período actual</legend><div class="row">
-   ${field('Desde','from','date','value="'+esc(from)+'"')}${field('Hasta','to','date','value="'+esc(to)+'"')}</div></fieldset>
-  <fieldset><legend>Período comparado</legend><div class="row">
-   ${field('Desde','compareFrom','date','value="'+esc(compareFrom)+'"')}${field('Hasta','compareTo','date','value="'+esc(compareTo)+'"')}</div></fieldset>
-  <button class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
+  ${resultsRangePicker('Período actual','from','to',from,to)}
+  ${resultsRangePicker('Período comparado','compareFrom','compareTo',compareFrom,compareTo)}
+  <button type="submit" class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
   </form>
   <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
   ${resultsPeriodNotice(partial,'Período actual','current')}
@@ -631,7 +629,77 @@ app.addEventListener('click',event=>{
   [start]:monthStart<resultsFilters[start]?monthStart:resultsFilters[start],
   [end]:monthEnd>resultsFilters[end]?monthEnd:resultsFilters[end]};
  render();
- app.querySelector('#results-filters').elements.namedItem(end).focus({preventScroll:true});
+ app.querySelector('#results-filters').elements.namedItem(end).closest('fieldset').querySelector('button').focus({preventScroll:true});
+});
+
+function resultsRangePicker(label,start,end,from,to){
+ return `<fieldset data-results-range><legend>${label}</legend>
+  <input type="hidden" name="${start}" value="${esc(from)}">
+  <input type="hidden" name="${end}" value="${esc(to)}">
+  <button type="button" class="btn" data-range-open aria-haspopup="dialog" aria-label="${label}: ${resultsRange(from,to)}">${resultsRange(from,to)}</button>
+  <dialog class="results-range-calendar" aria-label="${label}"></dialog>
+ </fieldset>`;
+}
+
+const resultsCalendarMonth=new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'});
+const resultsCalendarDay=new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:'UTC'});
+
+function renderResultsCalendar(dialog,month,start,end,pending){
+ const first=new Date(month+'-01T00:00:00Z');
+ const offset=(first.getUTCDay()+6)%7;
+ const count=Number(resultsMonthEnd(month).slice(-2));
+ dialog.dataset.month=month;
+ dialog.innerHTML=`<div class="between">
+  <button type="button" class="btn" data-range-month="-1" aria-label="Mes anterior">‹</button>
+  <strong aria-live="polite">${resultsCalendarMonth.format(first)}</strong>
+  <button type="button" class="btn" data-range-month="1" aria-label="Mes siguiente">›</button>
+ </div>
+ <p aria-live="polite">${pending?'Desde '+resultsDate(start)+'. Elige la fecha de término.':'Elige la fecha de inicio.'}</p>
+ <div class="results-calendar-days">
+  ${['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(day=>`<span aria-hidden="true">${day}</span>`).join('')}
+  ${'<span></span>'.repeat(offset)}
+  ${Array.from({length:count},(_,i)=>{
+   const date=month+'-'+String(i+1).padStart(2,'0');
+   const selected=date>=start&&date<=end;
+   return `<button type="button" data-range-date="${date}" aria-label="${resultsCalendarDay.format(new Date(date+'T00:00:00Z'))}" aria-pressed="${selected}">${i+1}</button>`;
+  }).join('')}
+ </div>
+ <button type="button" class="btn" data-range-cancel>Cancelar</button>`;
+}
+
+app.addEventListener('click',event=>{
+ const button=event.target.closest('[data-results-range] button');
+ if(!button)return;
+ const picker=button.closest('[data-results-range]');
+ const dialog=picker.querySelector('dialog');
+ const [from,to]=picker.querySelectorAll('input');
+ const trigger=picker.querySelector('[data-range-open]');
+ if(button===trigger){
+  delete dialog.dataset.start;
+  renderResultsCalendar(dialog,from.value.slice(0,7),from.value,to.value,false);
+  dialog.showModal();
+  dialog.querySelector('[aria-pressed="true"]')?.focus();
+  return;
+ }
+ if(button.hasAttribute('data-range-cancel')){
+  dialog.close();
+  return;
+ }
+ const start=dialog.dataset.start;
+ const date=button.dataset.rangeDate;
+ if(button.dataset.rangeMonth){
+  renderResultsCalendar(dialog,shiftMonth(dialog.dataset.month,Number(button.dataset.rangeMonth)),start??from.value,start??to.value,Boolean(start));
+  dialog.querySelector(`[data-range-month="${button.dataset.rangeMonth}"]`).focus();
+ }else if(!start){
+  dialog.dataset.start=date;
+  renderResultsCalendar(dialog,dialog.dataset.month,date,date,true);
+  dialog.querySelector(`[data-range-date="${date}"]`).focus();
+ }else{
+  [from.value,to.value]=[start,date].sort();
+  trigger.textContent=resultsRange(from.value,to.value);
+  trigger.setAttribute('aria-label',picker.querySelector('legend').textContent+': '+trigger.textContent);
+  dialog.close();
+ }
 });
 
 app.addEventListener('submit',event=>{
@@ -646,7 +714,7 @@ app.addEventListener('submit',event=>{
  resultsExample='';
  resultsProductFocus='';
  render();
- app.querySelector('#results-filters button').focus();
+ app.querySelector('#results-filters [type=submit]').focus();
 });
 
 app.addEventListener('change',event=>{
