@@ -367,7 +367,7 @@ function resultsReportOutput(kind,state,allLines){
  const series=resultsAnalysisSeries(eligible,{...state,from,to});
  const peak=series.reduce((best,row)=>row.sales>best.sales?row:best);
  return context+(peak.sales>0?`<p><strong>Mayor venta neta:</strong> ${esc(peak.fullLabel)} · ${clp(peak.sales)}</p>`:'')+
-  resultsBarChart(series,resultsMoneySeries,resultsMoneyKeys,kind);
+  resultsBarChart(series,['Ventas netas'],['sales'],kind);
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
@@ -383,7 +383,7 @@ function resultsReportPanel(kind,allLines,catalog,month){
    <fieldset><legend>Período</legend><div class="results-classification">
    ${field('Mes','month','month','value="'+esc(state.month)+'"')}
    ${kind==='analysis'?
-    field('Desde','from','date','value="'+esc(state.from)+'"')+field('Hasta','to','date','value="'+esc(state.to)+'"'):
+    resultsRangePicker('Desde y hasta','from','to',state.from,state.to):
     `<label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>`}
    </div></fieldset>
    ${kind==='analysis'?resultsModeSelect('results-analysis-mode','Agrupar ventas',resultsChartModes,state.mode):''}
@@ -813,6 +813,7 @@ app.addEventListener('click',event=>{
   [from.value,to.value]=[start,date].sort();
   updateResultsRangeLabel(picker);
   dialog.close();
+  to.dispatchEvent(new Event('change',{bubbles:true}));
  }
 });
 
@@ -853,6 +854,7 @@ app.addEventListener('change',event=>{
    if(field.name==='month'&&state.month){
     form.elements.from.value=state.from=state.month+'-01';
     form.elements.to.value=state.to=resultsMonthEnd(state.month);
+    updateResultsRangeLabel(form.querySelector('[data-results-range]'));
    }
    const day=form.elements.day;
    day.min=state.from;

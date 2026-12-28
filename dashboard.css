@@ -692,3 +692,11 @@ form[data-kind="stock"] textarea {
 .results-filters .results-mode-hint { grid-column: 1 / -1; margin: 0; }
 
 .results-sales-analysis { grid-column: 1 / -1; }
+
+.results-sales-analysis .results-view-select,
+.results-sales-analysis #results-analysis-mode,
+.results-sales-analysis [data-range-open] { font-size: 14px; }
+.results-sales-analysis #results-analysis-mode,
+.results-sales-analysis [data-range-open] { min-height: 42px; }
+.results-sales-analysis [data-range-open] { width: 100%; text-align: left; white-space: normal; }
+.results-sales-analysis .results-bar-0 { left: 25%; width: 50%; }
