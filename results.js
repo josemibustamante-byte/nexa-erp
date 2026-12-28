@@ -350,14 +350,13 @@ function resultsReportOutput(kind,state,allLines){
  if(kind==='goal')return '<p class="muted">Meta mensual de referencia de todo el negocio. Los filtros muestran el aporte de la selección a esa meta.</p>'+
   resultsGoalChart(lines,state.month,Number(state.span));
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
- const day=state.mode==='hourly'&&state.day>=state.from&&state.day<=state.to?state.day:'';
- const from=day||state.from,to=day||state.to;
+ const {from,to}=state;
  const period=lines.filter(line=>line.monthlyAggregate?line.date>=from&&line.date.slice(0,7)+'-01'<=to:resultsLineInRange(line,from,to));
  const dated=period.filter(line=>!line.monthlyAggregate);
  const eligible=state.mode==='hourly'?dated.filter(line=>line.hour):dated;
  const notes=[
   ...(state.mode==='weekday'?['Suma de cada día de la semana dentro del período.']:[]),
-  ...(state.mode==='hourly'?[day?'Horarios del '+resultsDate(day)+'.':'Cada barra horaria reúne las ventas de esa hora en todo el período.']:[]),
+  ...(state.mode==='hourly'?[from===to?'Horarios del '+resultsDate(from)+'.':'Cada barra horaria reúne las ventas de esa hora en todo el período.']:[]),
   ...(period.some(line=>line.monthlyAggregate)?['Se excluyen los totales mensuales sin desglose por fecha.']:[]),
   ...(state.mode==='hourly'&&dated.some(line=>!line.hour)?['Se excluyen las ventas sin hora registrada.']:[]),
   ...(eligible.some(line=>line.estimatedDate)?['Incluye fechas y horas estimadas de la simulación.']:[])
@@ -380,16 +379,14 @@ function resultsReportPanel(kind,allLines,catalog,month){
   `<section class="card results-report results-sales-analysis">${heading}`;
  return `${panel}
   <form data-results-report="${kind}">
-   <fieldset><legend>Período</legend><div class="results-classification">
-   ${field('Mes','month','month','value="'+esc(state.month)+'"')}
-   ${kind==='analysis'?
-    resultsRangePicker('Desde y hasta','from','to',state.from,state.to):
-    `<label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>`}
-   </div></fieldset>
+   <fieldset><legend>Período</legend>
+   ${kind==='analysis'?resultsRangePicker('Elegir fechas','from','to',state.from,state.to,true):
+    `<div class="results-classification">
+     ${field('Mes','month','month','value="'+esc(state.month)+'"')}
+     <label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>
+    </div>`}
+   </fieldset>
    ${kind==='analysis'?resultsModeSelect('results-analysis-mode','Agrupar ventas',resultsChartModes,state.mode):''}
-   ${kind==='analysis'?`<div data-results-hour-day ${state.mode==='hourly'?'':'hidden'}>
-    ${field('Fecha específica (opcional)','day','date','value="'+esc(state.day??'')+'" min="'+esc(state.from)+'" max="'+esc(state.to)+'"')}
-   </div>`:''}
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
@@ -716,12 +713,13 @@ app.addEventListener('click',event=>{
  app.querySelector('#results-filters').elements.namedItem(end).closest('[data-results-range]').querySelector('button').focus({preventScroll:true});
 });
 
-function resultsRangePicker(label,start,end,from,to){
+function resultsRangePicker(label,start,end,from,to,allowSingle=false){
+ const range=from===to?resultsDate(from):resultsRange(from,to);
  return `<div data-results-range data-range-label="${label}">
   <input type="hidden" name="${start}" value="${esc(from)}">
   <input type="hidden" name="${end}" value="${esc(to)}">
-  <button type="button" class="btn" data-range-open aria-haspopup="dialog" aria-label="${label}: ${resultsRange(from,to)}">${label} · ${resultsRange(from,to)}</button>
-  <dialog class="results-range-calendar" aria-label="${label}"></dialog>
+  <button type="button" class="btn" data-range-open aria-haspopup="dialog" aria-label="${label}: ${range}">${label} · ${range}</button>
+  <dialog class="results-range-calendar" ${allowSingle?'data-allow-single':''} aria-label="${label}"></dialog>
  </div>`;
 }
 
@@ -748,6 +746,7 @@ function renderResultsCalendar(dialog,month,start,end,pending){
    return `<button type="button" data-range-date="${date}" aria-label="${resultsCalendarDay.format(new Date(date+'T00:00:00Z'))}" aria-pressed="${selected}">${i+1}</button>`;
   }).join('')}
  </div>
+ ${pending&&dialog.hasAttribute('data-allow-single')?`<button type="button" class="btn primary" data-range-date="${start}">Solo este día</button>`:''}
  <button type="button" class="btn" data-range-cancel>Cancelar</button>`;
 }
 
@@ -777,7 +776,7 @@ app.addEventListener('click',event=>{
 function updateResultsRangeLabel(picker){
  const [from,to]=picker.querySelectorAll('input[type=hidden]');
  const trigger=picker.querySelector('[data-range-open]');
- const range=resultsRange(from.value,to.value);
+ const range=from.value===to.value?resultsDate(from.value):resultsRange(from.value,to.value);
  trigger.textContent=picker.dataset.rangeLabel+' · '+range;
  trigger.setAttribute('aria-label',picker.dataset.rangeLabel+': '+range);
 }
@@ -849,20 +848,8 @@ app.addEventListener('change',event=>{
  if(form?.dataset.resultsReport){
   const kind=form.dataset.resultsReport;
   const state=Object.fromEntries(new FormData(form));
-  if(kind==='analysis'){
-   state.mode=form.querySelector('#results-analysis-mode').value;
-   if(field.name==='month'&&state.month){
-    form.elements.from.value=state.from=state.month+'-01';
-    form.elements.to.value=state.to=resultsMonthEnd(state.month);
-    updateResultsRangeLabel(form.querySelector('[data-results-range]'));
-   }
-   const day=form.elements.day;
-   day.min=state.from;
-   day.max=state.to;
-   if(state.day&&(state.day<state.from||state.day>state.to))day.value=state.day='';
-   day.closest('[data-results-hour-day]').hidden=state.mode!=='hourly';
-  }
-  if(!state.month)return;
+  if(kind==='analysis')state.mode=form.querySelector('#results-analysis-mode').value;
+  if(kind==='goal'&&!state.month)return;
   const {allLines,catalog}=resultsContext();
   if(classificationChanged){
    state.product='';
