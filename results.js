@@ -388,6 +388,15 @@ function resultsWasteRecords(workspace,filter){
    (!filter.category||(move.productCategory??(move.code?byCode.get(move.code):byName.get(move.product)))===filter.category));
 }
 
+function resultsProductRanking(period,ascending=false){
+ const ranking=[...resultsProducts(period.filter(line=>!line.summaryOnly)).values()].filter(row=>row.units>0);
+ ranking.sort((a,b)=>(ascending?a.units-b.units:b.units-a.units)||b.amount-a.amount||a.name.localeCompare(b.name,'es-CL'));
+ return resultsProductTable('Hasta cinco productos, ordenados por unidades netas vendidas.',
+  ['Producto','Unidades netas','Ventas netas'],
+  ranking.slice(0,5).map(row=>[row.name,row.units,clp(row.amount)]),
+  'No hay productos con unidades netas vendidas para estos filtros.');
+}
+
 function resultsProductDetail(period,baseline,filter,workspace){
  if(resultsImpactMode==='drivers')return '';
  if(resultsImpactMode==='waste'){
@@ -397,12 +406,8 @@ function resultsProductDetail(period,baseline,filter,workspace){
    [...waste].sort((a,b)=>b.date.localeCompare(a.date)).map(move=>[resultsDate(move.date),move.product,move.quantity,move.note||'—']),
    'No hay mermas registradas para estos filtros.');
  }
- if(resultsImpactMode==='most'||resultsImpactMode==='least'){
-  const ranking=[...resultsProducts(period.filter(line=>!line.summaryOnly)).values()].filter(row=>row.units>0);
-  ranking.sort((a,b)=>(resultsImpactMode==='most'?b.units-a.units:a.units-b.units)||a.name.localeCompare(b.name,'es-CL'));
-  return resultsProductTable('Hasta cinco productos, ordenados por unidades netas vendidas. Incluye solo productos con ventas netas positivas.',
-   ['Producto','Unidades netas','Ventas netas'],ranking.slice(0,5).map(row=>[row.name,row.units,clp(row.amount)]),'No hay productos vendidos para estos filtros.');
- }
+ if(resultsImpactMode==='most'||resultsImpactMode==='least')
+  return resultsProductRanking(period,resultsImpactMode==='least');
  const ticket=resultsImpactMode==='ticket';
  if(ticket&&[...period,...baseline].some(line=>line.monthlyAggregate||line.estimatedDate))return '<p>El ticket promedio requiere ventas individuales de ambos períodos.</p>';
  if(resultsExample){
@@ -592,13 +597,16 @@ function finance(){
   <p class="muted results-note">${notes.join(' ')}</p>
   ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades netas vendidas</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
   <details id="results-comparison-panel" class="card operation-section results-comparison-panel" ${app.querySelector('#results-comparison-panel')?.open?'open':''}>
-   <summary>${comparing?'Evolución por período y qué movió el resultado':'Ventas del período'}</summary>
-   <div class="${comparing?'results-grid results-comparison-grid':''}">
+   <summary>${comparing?'Evolución por período y qué movió el resultado':'Ventas y productos del período'}</summary>
+   <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
     {...current,sales:visibleSales(current,partial),cost:partial.length?null:current.cost,profit:partial.length?null:current.profit,label:comparing?(partial.length?'Actual parcial':'Actual'):resultsRange(from,to),fullLabel:resultsRange(from,to),previous:comparable?comparison:null},
     ...(comparing?[{...comparison,sales:visibleSales(comparison,partialCompare),cost:partialCompare.length?null:comparison.cost,profit:partialCompare.length?null:comparison.profit,label:partialCompare.length?'Comparado parcial':'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}]:[])
-   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:comparing})}</section>${drivers??''}
+   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:comparing})}</section>${comparing?(drivers??''):`<section class="card" id="results-period-products">
+    <h2>Productos más vendidos</h2>
+    ${resultsProductRanking(period)}
+   </section>`}
    </div></details>
   <hr class="results-separator">
   ${comparable&&!simulation?resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace)):''}
@@ -757,6 +765,7 @@ app.addEventListener('submit',event=>{
  resultsExample='';
  resultsProductFocus='';
  render();
+ if(values.mode==='single')app.querySelector('#results-comparison-panel').open=true;
  app.querySelector('#results-filters [type=submit]').focus();
 });
 
