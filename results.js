@@ -213,7 +213,7 @@ const resultsMonthlyGoal=15000000;
 const resultsReports={analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
 const resultsReportFilters={};
 
-function resultsBarChart(series,labels,keys,id,{variation=false,scale=false}={}){
+function resultsBarChart(series,labels,keys,id,{variation=false,scale=false,figures=true}={}){
  const values=series.flatMap(row=>keys.map(key=>row[key]??0));
  const max=values.reduce((largest,value)=>Math.max(largest,value),1);
  const min=values.reduce((smallest,value)=>Math.min(smallest,value),0);
@@ -237,15 +237,15 @@ function resultsBarChart(series,labels,keys,id,{variation=false,scale=false}={})
      title="${esc(row.fullLabel)} · ${labels[index]}: ${value===null?'Sin datos':clp(value)}" aria-hidden="true"></span>`;
    }).join('')}</div><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></div>`).join('')}
   </div></div></div>
-  ${resultsChartFigures(series,labels,keys,id,variation)}`;
+  ${resultsChartFigures(series,labels,keys,id,variation,figures)}`;
 }
 
-function resultsChartFigures(series,labels,keys,id,variation=false){
+function resultsChartFigures(series,labels,keys,id,variation=false,figures=true){
  return `<div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
-  <details class="operation-section" id="${id}-figures" ${(app.querySelector('#'+id+'-figures')?.open??(id==='comparison'))?'open':''}><summary>Ver cifras del gráfico</summary>
+  ${figures?`<details class="operation-section" id="${id}-figures" ${(app.querySelector('#'+id+'-figures')?.open??(id==='comparison'))?'open':''}><summary>Ver cifras del gráfico</summary>
    <div class="table-wrap"><table><thead><tr><th>Intervalo</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
    <tbody>${series.map(row=>`<tr>${td(row.fullLabel)}${keys.map(key=>variation&&row.previous?resultsChartCell(row,row.previous,key):td(row[key]===null?'Sin datos':clp(row[key]))).join('')}</tr>`).join('')}</tbody>
-   </table></div></details>`;
+   </table></div></details>`:''}`;
 }
 
 function resultsPeriodLineChart(lines,from,to){
@@ -339,49 +339,54 @@ function resultsAnalysisSeries(lines,{from,to,mode}){
  return series;
 }
 
-const resultsGoalModes={weekly:'Por semana',monthly:'Por mes',daily:'Por día',weekday:'Por día de la semana'};
+const resultsGoalModes={daily:'Por día',weekly:'Por semana'};
 
 function resultsGoalChart(lines,{from,to,mode}){
- const buckets=[];
- for(let start=from;start<=to;){
-  const month=start.slice(0,7),monthEnd=resultsMonthEnd(month);
-  const bucketEnd=mode==='weekly'?dateOffset(start,6):mode==='monthly'?monthEnd:start;
-  const end=[bucketEnd,monthEnd,to].sort()[0];
-  const label=mode==='weekly'?'Semana '+(buckets.length+1):mode==='monthly'?financeLabel(month,'short'):start.slice(8)+'/'+start.slice(5,7);
-  buckets.push({start,end,label,
-   fullLabel:resultsRange(start,end),
-   target:resultsMonthlyGoal*(Number(end.slice(8))-Number(start.slice(8))+1)/Number(monthEnd.slice(8))});
-  start=dateOffset(end,1);
- }
- const months=new Set(buckets.filter(({start,end})=>start.slice(8)!=='01'||end!==resultsMonthEnd(start.slice(0,7)))
-  .map(({start})=>start.slice(0,7)));
+ const weekly=mode==='weekly';
+ const months=new Set();
+ for(let month=from.slice(0,7);month<=to.slice(0,7);month=shiftMonth(month,1))months.add(month);
  const estimated=lines.some(line=>line.monthlyAggregate&&months.has(line.date.slice(0,7)));
  const reportLines=estimated?estimateMonthlySaleDates(lines,months):lines;
- const totals=buckets.map(row=>({...row,sales:summarizeResults(reportLines,row.start,row.end).sales}));
- const sales=totals.reduce((sum,row)=>sum+row.sales,0);
- const target=Math.round(totals.reduce((sum,row)=>sum+row.target,0));
- let series;
- if(mode==='weekday'){
-  series=resultsWeekdays.map(day=>({label:day.slice(0,3),fullLabel:day,sales:0,target:0}));
-  for(const row of totals){
-   const weekday=(new Date(row.start+'T00:00:00Z').getUTCDay()+6)%7;
-   series[weekday].sales+=row.sales;
-   series[weekday].target+=row.target;
+ const byDate=resultsGroupLines(resultsInRange(reportLines,from,to),'date');
+ const series=[];
+ let days=0;
+ for(let day=from;day<=to;day=dateOffset(day,1)){
+  const dayNumber=Number(day.slice(8));
+  const monthLength=Number(resultsMonthEnd(day.slice(0,7)).slice(8));
+  const target=Math.round(resultsMonthlyGoal*dayNumber/monthLength)-Math.round(resultsMonthlyGoal*(dayNumber-1)/monthLength);
+  if(!weekly||days%7===0){
+   series.push({label:weekly?'Semana '+(series.length+1):day.slice(8)+'/'+day.slice(5,7),
+    start:day,fullLabel:resultsDate(day),sales:0,target:0});
   }
-  for(const row of series)row.target=Math.round(row.target);
- }else{
-  let accumulatedSales=0,accumulatedTarget=0;
-  series=totals.map(row=>({...row,sales:(accumulatedSales+=row.sales),target:Math.round(accumulatedTarget+=row.target)}));
+  const bucket=series.at(-1);
+  bucket.fullLabel=bucket.start===day?resultsDate(day):resultsRange(bucket.start,day);
+  bucket.sales+=(byDate.get(day)??[]).reduce((sum,line)=>sum+line.amount,0);
+  bucket.target+=target;
+  days++;
  }
+ const sales=series.reduce((sum,row)=>sum+row.sales,0);
+ const target=series.reduce((sum,row)=>sum+row.target,0);
  const pct=sales/target*100;
  const amount=sales-target;
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
-  resultsBarChart(series,mode==='weekday'?['Ventas netas','Meta por día de la semana']:['Ventas acumuladas','Meta acumulada'],['sales','target'],'goal',{scale:true})+
+  resultsBarChart(series,['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
   `<div class="results-goal-kpis">
-   ${[['Venta actual',clp(sales)],['Meta del período',clp(target)],['Variación en pesos',resultsSigned(amount),amount<0?'finance-negative':'finance-positive'],
+   ${[['Venta actual',clp(sales)],['Meta del período',clp(target)],['Meta diaria promedio',clp(Math.round(target/days))],['Variación en pesos',resultsSigned(amount),amount<0?'finance-negative':'finance-positive'],
     ['Cumplimiento',resultsPercent.format(pct)+' %'],['Pendiente',resultsPercent.format(Math.max(0,100-pct))+' %']].map(([label,value,tone])=>
     `<div><small>${label}</small><strong class="${tone??''}">${value}</strong></div>`).join('')}
-  </div>`;
+  </div>
+  <section class="operation-section"><h3>Cumplimiento ${weekly?'por semana':'por día'}</h3>
+   <div class="table-wrap" tabindex="0" role="region" aria-label="Cumplimiento de la meta"><table>
+    <thead><tr><th>${weekly?'Semana':'Fecha'}</th><th>Ventas netas</th><th>Meta</th><th>Cumplimiento</th><th>Saldo frente a la meta</th></tr></thead>
+    <tbody>${series.map(row=>{
+     const delta=row.sales-row.target;
+     const tone=delta<0?'finance-negative':'finance-positive';
+     const balance=delta<0?'Faltaron '+clp(-delta):delta>0?'Superada por '+clp(delta):'Meta alcanzada';
+     return `<tr><th scope="row">${row.fullLabel}</th>${td(clp(row.sales))}${td(clp(row.target))}
+      ${td(resultsPercent.format(row.sales/row.target*100)+' %')}<td class="${tone}">${balance}</td></tr>`;
+    }).join('')}</tbody>
+   </table></div>
+  </section>`;
 }
 
 function resultsReportOutput(kind,state,allLines){
