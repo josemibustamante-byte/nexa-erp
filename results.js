@@ -163,21 +163,10 @@ function resultsComparison(current,comparison,detail,highlights){
   const base=comparison.groups.get(name)??0;
   return [name,(current.groups.get(name)??0)-base,base];
  });
- const costDelta=comparison.cost-current.cost;
- const costs=current.cost!==null&&comparison.cost!==null&&costDelta!==0?[['Costo de venta',costDelta,comparison.cost]]:[];
- const items=[...deltas.filter(([,amount])=>amount!==0),...costs].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
- const impact=current.profit!==null&&comparison.profit!==null?current.profit-comparison.profit:null;
  return {
   drivers:`<section class="card" id="results-impact"><div class="between results-chart-head"><h2>Qué movió el resultado</h2>
    ${resultsModeSelect('results-impact-mode','Ver análisis',resultsImpactModes,resultsImpactMode)}</div>
-   ${resultsImpactMode==='drivers'?`${highlights}<p class="muted">Hasta cinco cambios con mayor impacto. El total considera todos los cambios.</p>
-   <ul class="list results-drivers">${items.slice(0,5).map(([name,amount,base])=>{
-    const direction=amount<0?'finance-negative':amount>0?'finance-positive':'';
-    return `<li class="between"><span><span class="results-direction ${direction}" aria-hidden="true">${amount>0?'↑':amount<0?'↓':'–'}</span>${esc(name)}</span>
-     <span class="results-driver-value ${direction}"><strong>${resultsSigned(amount)}</strong><small>${resultsVariation(amount,base)}</small></span></li>`;
-   }).join('')}</ul>
-   <p class="between results-total"><strong>Impacto total</strong><span class="results-driver-value ${impact<0?'finance-negative':impact>0?'finance-positive':''}"><strong>${impact===null?'Sin costos completos':resultsSigned(impact)}</strong>
-    ${impact===null?'':`<small>${resultsVariation(impact,comparison.profit)}</small>`}</span></p>`:detail}</section>`,
+   ${resultsImpactMode==='drivers'?highlights:detail}</section>`,
   breakdown:`<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}><summary>Ventas por línea de negocio</summary>
    <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
    ${resultsComparisonHead('Categoría o línea')}<tbody>
@@ -427,15 +416,7 @@ function resultsProductDetail(period,baseline,filter,workspace){
 }
 
 function resultsHighlights(period,baseline){
- const products=resultsProductDifferences(period,baseline);
- const growth=products.find(row=>row.delta>0);
- const decline=products.find(row=>row.delta<0);
- const steady=products.find(row=>row.delta===0&&row.now>0);
- const picks=[growth,decline,steady].filter(Boolean);
- for(const row of products){
-  if(picks.length>=5)break;
-  if(!picks.includes(row))picks.push(row);
- }
+ const picks=resultsProductDifferences(period,baseline).slice(0,5);
  return `<section class="results-integrated-highlights"><h3>Cambios destacados</h3>
   ${resultsProductComparison('Ventas netas por producto en ambos períodos.',picks)}
  </section>`;
