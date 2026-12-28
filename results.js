@@ -391,18 +391,20 @@ function resultsReportPanel(kind,allLines,catalog,month){
   `<section class="card results-report results-sales-analysis">${heading}`;
  return `${panel}
   <form data-results-report="${kind}">
-   <fieldset><legend>Período</legend>
    ${kind==='analysis'?`<div class="results-analysis-period-controls">
+    <fieldset><legend>Período</legend>
     ${resultsRangePicker('Elegir fechas','from','to',state.from,state.to,true)}
-    <select id="results-analysis-mode" aria-label="Agrupar ventas">
+    </fieldset>
+    <fieldset><legend>Agrupación</legend>
+    <select id="results-analysis-mode" aria-label="Agrupación">
      ${Object.entries(resultsChartModes).map(([value,label])=>`<option value="${value}" ${value===state.mode?'selected':''}>${label}</option>`).join('')}
     </select>
+    </fieldset>
    </div>`:
-    `<div class="results-classification">
+    `<fieldset><legend>Período</legend><div class="results-classification">
      ${field('Mes','month','month','value="'+esc(state.month)+'"')}
      <label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>
-    </div>`}
-   </fieldset>
+    </div></fieldset>`}
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }

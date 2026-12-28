@@ -700,7 +700,7 @@ form[data-kind="stock"] textarea {
 .results-sales-analysis [data-range-open] { width: 100%; text-align: left; white-space: normal; }
 .results-sales-analysis .results-bar-0 { left: 25%; width: 50%; }
 
-.results-analysis-period-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 8px; align-items: center; }
+.results-analysis-period-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .results-analysis-period-controls select { width: 100%; }
 .results-chart-with-scale { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; padding-block: 9px; }
 .results-chart-scale { position: relative; height: var(--results-bars-height, 190px); display: grid; justify-items: end; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
