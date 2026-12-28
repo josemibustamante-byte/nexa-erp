@@ -125,6 +125,8 @@ function resultsKpiRows(current,comparison,partial,partialCompare,filters){
  const reference=resultsPeriodValues(comparison,partialCompare.length>0);
  const rowValues=values=>Object.fromEntries(Object.entries(values).map(([key,value])=>[key,
   `<strong>${value===null?'Sin datos':key==='margin'?resultsPercent.format(value)+' %':clp(value)}</strong>`]));
+ const actualRow=resultsKpiRow(filters.mode==='single'?'Período seleccionado':'Período actual',rowValues(actual),resultsRange(filters.from,filters.to));
+ if(filters.mode==='single')return actualRow;
  const variations=Object.fromEntries(Object.keys(resultsKpiLabels).map(key=>{
   if(partial.length||partialCompare.length||actual[key]===null||reference[key]===null)
    return [key,'<strong>Sin datos</strong>'];
@@ -135,7 +137,7 @@ function resultsKpiRows(current,comparison,partial,partialCompare,filters){
   const value=key==='margin'?(difference>0?'+':difference<0?'−':'')+resultsPercent.format(Math.abs(difference))+' pp':resultsSigned(difference);
   return [key,`<strong class="${tone}">${arrow}${value}</strong>${key==='margin'?'':`<small>${resultsVariation(difference,reference[key])}</small>`}`];
  }));
- return resultsKpiRow('Período actual',rowValues(actual),resultsRange(filters.from,filters.to))+
+ return actualRow+
   resultsKpiRow('Período comparado',rowValues(reference),resultsRange(filters.compareFrom,filters.compareTo))+
   resultsKpiRow('Variación',variations,'',true);
 }
@@ -507,8 +509,9 @@ function resultsContext(){
  const allLines=simulation?simulateProductSales(recordedLines):recordedLines;
  const canSimulate=!resultsDemo&&recordedLines.some(canSimulateProduct);
  const filtered=resultsFilteredLines(allLines,resultsFilters);
+ const comparing=resultsFilters.mode!=='single';
  const estimatedMonths=new Set([
-  ...resultsIncompleteMonths(filtered,from,to),...resultsIncompleteMonths(filtered,compareFrom,compareTo)
+  ...resultsIncompleteMonths(filtered,from,to),...(comparing?resultsIncompleteMonths(filtered,compareFrom,compareTo):[])
  ]);
  const lines=estimateMonthlySaleDates(filtered,estimatedMonths);
  const hasImportedCatalog=workspace.products.some(product=>product.importSource)||workspace.sales.some(sale=>sale.historicalImport);
@@ -518,7 +521,7 @@ function resultsContext(){
   })),
   ...allLines
  ];
- const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
+ const period=resultsInRange(lines,from,to),baseline=comparing?resultsInRange(lines,compareFrom,compareTo):[];
  return {workspace,allLines,catalog,lines,period,baseline,simulation,canSimulate,estimatedMonths};
 }
 
@@ -539,13 +542,14 @@ function resultsPeriodNotice(months,label,period){
 function finance(){
  const {workspace,allLines,catalog,lines,period,baseline,simulation,canSimulate,estimatedMonths}=resultsContext();
  const {category,product,from,to,compareFrom,compareTo}=resultsFilters;
- const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
+ const comparing=resultsFilters.mode!=='single';
+ const current=summarizeResults(lines,from,to),comparison=summarizeResults(comparing?lines:[],compareFrom,compareTo);
  const partial=resultsIncompleteMonths(lines,from,to);
- const partialCompare=resultsIncompleteMonths(lines,compareFrom,compareTo);
- const comparable=!partial.length&&!partialCompare.length;
+ const partialCompare=comparing?resultsIncompleteMonths(lines,compareFrom,compareTo):[];
+ const comparable=comparing&&!partial.length&&!partialCompare.length;
  const {drivers,breakdown}=comparable?resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace),resultsHighlights(period,baseline)):{};
  const visibleSales=(summary,months)=>months.length&&!summary.count?null:summary.sales;
- const units=product&&period.length&&!period.some(line=>line.summaryOnly)?period.reduce((sum,line)=>sum+line.units,0):null;
+ const units=(product||(!comparing&&category))&&period.length&&!period.some(line=>line.summaryOnly)?period.reduce((sum,line)=>sum+line.units,0):null;
  const referenceUnits=product&&baseline.length&&!baseline.some(line=>line.summaryOnly)?baseline.reduce((sum,line)=>sum+line.units,0):null;
  const notes=[
   'Ventas después de descuentos y devoluciones, sobre montos registrados. Las entradas diarias se consideran sin costo directo.',
@@ -554,7 +558,7 @@ function finance(){
   ...(current.assumed||comparison.assumed?['Costos estimados para ventas sin costo registrado: 35 % del precio para bebidas, 30 % para snacks y 33 % para los demás artículos y servicios.']:[]),
   ...(current.unknown||comparison.unknown?['Faltan costos unitarios históricos. El costo, el resultado y el margen de esos períodos quedan sin datos.']:[])
  ];
- return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
+ return heading('Resultados','Consulta las ventas, el costo de venta y el margen de uno o dos períodos.',
   `<div class="row">${resultsDemo||simulation?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
    ${canSimulate?`<button type="button" class="btn ${simulation?'primary':''}" data-results-simulation aria-pressed="${simulation}">${simulation?'Volver al histórico':'Simular ventas por día'}</button>`:''}
    ${simulation?'':`<button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button>`}</div>`)+
@@ -566,26 +570,36 @@ function finance(){
   </div>`:''}
   <form id="results-filters" class="card results-filters">
   <fieldset data-main-classification><legend>Clasificación</legend>${resultsClassification(catalog,resultsFilters)}</fieldset>
-  ${resultsRangePicker('Período actual','from','to',from,to)}
-  ${resultsRangePicker('Período comparado','compareFrom','compareTo',compareFrom,compareTo)}
+  <input type="hidden" name="mode" value="${comparing?'compare':'single'}">
+  <fieldset><legend>Un período</legend>
+   <button type="button" class="btn" data-results-period-mode="single" aria-pressed="${!comparing}">Seleccionar período</button>
+   <div data-results-period-slot="single" ${comparing?'hidden':''}>${comparing?'':resultsRangePicker('Período seleccionado','from','to',from,to)}</div>
+  </fieldset>
+  <fieldset><legend>Comparación</legend>
+   <button type="button" class="btn" data-results-period-mode="compare" aria-pressed="${comparing}">Comparar períodos</button>
+   <div data-results-period-slot="compare" ${comparing?'':'hidden'}>
+    ${comparing?resultsRangePicker('Período actual','from','to',from,to):''}
+    ${resultsRangePicker('Período comparado','compareFrom','compareTo',compareFrom,compareTo)}
+   </div>
+  </fieldset>
   <button type="submit" class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
   </form>
-  <p class="results-period muted"><strong>Período actual:</strong> ${resultsRange(from,to)} · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
+  <p class="results-period muted"><strong>${comparing?'Período actual':'Período seleccionado'}:</strong> ${resultsRange(from,to)}${comparing?` · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}`:''}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
   ${resultsPeriodNotice(partial,'Período actual','current')}
   ${resultsPeriodNotice(partialCompare,'Período comparado','reference')}
-  ${estimatedMonths.size?`<div class="card operation-section" role="status"><strong>Comparación con fechas estimadas</strong>
+  ${estimatedMonths.size?`<div class="card operation-section" role="status"><strong>Fechas estimadas</strong>
    <p>Se repartieron los totales mensuales de ${esc([...estimatedMonths].sort().map(month=>financeLabel(month)).join(', '))}. Las ventas con fecha registrada conservan su día original.</p></div>`:''}
   ${resultsKpiRows(current,comparison,partial,partialCompare,resultsFilters)}
   <p class="muted results-note">${notes.join(' ')}</p>
-  ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades en el período actual</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
+  ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades netas vendidas</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
   <details id="results-comparison-panel" class="card operation-section results-comparison-panel" ${app.querySelector('#results-comparison-panel')?.open?'open':''}>
-   <summary>Evolución por período y qué movió el resultado</summary>
-   <div class="results-grid results-comparison-grid">
+   <summary>${comparing?'Evolución por período y qué movió el resultado':'Ventas del período'}</summary>
+   <div class="${comparing?'results-grid results-comparison-grid':''}">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
-    {...current,sales:visibleSales(current,partial),cost:partial.length?null:current.cost,profit:partial.length?null:current.profit,label:partial.length?'Actual parcial':'Actual',fullLabel:'Actual · '+resultsRange(from,to),previous:comparable?comparison:null},
-    {...comparison,sales:visibleSales(comparison,partialCompare),cost:partialCompare.length?null:comparison.cost,profit:partialCompare.length?null:comparison.profit,label:partialCompare.length?'Comparado parcial':'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}
-   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:true})}</section>${drivers??''}
+    {...current,sales:visibleSales(current,partial),cost:partial.length?null:current.cost,profit:partial.length?null:current.profit,label:comparing?(partial.length?'Actual parcial':'Actual'):resultsRange(from,to),fullLabel:resultsRange(from,to),previous:comparable?comparison:null},
+    ...(comparing?[{...comparison,sales:visibleSales(comparison,partialCompare),cost:partialCompare.length?null:comparison.cost,profit:partialCompare.length?null:comparison.profit,label:partialCompare.length?'Comparado parcial':'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)}]:[])
+   ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:comparing})}</section>${drivers??''}
    </div></details>
   <hr class="results-separator">
   ${comparable&&!simulation?resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace)):''}
@@ -629,16 +643,16 @@ app.addEventListener('click',event=>{
   [start]:monthStart<resultsFilters[start]?monthStart:resultsFilters[start],
   [end]:monthEnd>resultsFilters[end]?monthEnd:resultsFilters[end]};
  render();
- app.querySelector('#results-filters').elements.namedItem(end).closest('fieldset').querySelector('button').focus({preventScroll:true});
+ app.querySelector('#results-filters').elements.namedItem(end).closest('[data-results-range]').querySelector('button').focus({preventScroll:true});
 });
 
 function resultsRangePicker(label,start,end,from,to){
- return `<fieldset data-results-range><legend>${label}</legend>
+ return `<div data-results-range data-range-label="${label}">
   <input type="hidden" name="${start}" value="${esc(from)}">
   <input type="hidden" name="${end}" value="${esc(to)}">
-  <button type="button" class="btn" data-range-open aria-haspopup="dialog" aria-label="${label}: ${resultsRange(from,to)}">${resultsRange(from,to)}</button>
+  <button type="button" class="btn" data-range-open aria-haspopup="dialog" aria-label="${label}: ${resultsRange(from,to)}">${label} · ${resultsRange(from,to)}</button>
   <dialog class="results-range-calendar" aria-label="${label}"></dialog>
- </fieldset>`;
+ </div>`;
 }
 
 const resultsCalendarMonth=new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -665,6 +679,32 @@ function renderResultsCalendar(dialog,month,start,end,pending){
   }).join('')}
  </div>
  <button type="button" class="btn" data-range-cancel>Cancelar</button>`;
+}
+
+app.addEventListener('click',event=>{
+ const button=event.target.closest('[data-results-period-mode]');
+ if(!button)return;
+ const form=button.form;
+ const mode=button.dataset.resultsPeriodMode;
+ const current=form.elements.from.closest('[data-results-range]');
+ const slot=form.querySelector(`[data-results-period-slot="${mode}"]`);
+ const label=mode==='single'?'Período seleccionado':'Período actual';
+ form.elements.mode.value=mode;
+ current.dataset.rangeLabel=label;
+ current.querySelector('dialog').setAttribute('aria-label',label);
+ updateResultsRangeLabel(current);
+ slot.prepend(current);
+ for(const item of form.querySelectorAll('[data-results-period-slot]'))item.hidden=item!==slot;
+ for(const item of form.querySelectorAll('[data-results-period-mode]'))item.setAttribute('aria-pressed',String(item===button));
+ current.querySelector('[data-range-open]').click();
+});
+
+function updateResultsRangeLabel(picker){
+ const [from,to]=picker.querySelectorAll('input[type=hidden]');
+ const trigger=picker.querySelector('[data-range-open]');
+ const range=resultsRange(from.value,to.value);
+ trigger.textContent=picker.dataset.rangeLabel+' · '+range;
+ trigger.setAttribute('aria-label',picker.dataset.rangeLabel+': '+range);
 }
 
 app.addEventListener('click',event=>{
@@ -696,8 +736,7 @@ app.addEventListener('click',event=>{
   dialog.querySelector(`[data-range-date="${date}"]`).focus();
  }else{
   [from.value,to.value]=[start,date].sort();
-  trigger.textContent=resultsRange(from.value,to.value);
-  trigger.setAttribute('aria-label',picker.querySelector('legend').textContent+': '+trigger.textContent);
+  updateResultsRangeLabel(picker);
   dialog.close();
  }
 });
@@ -706,7 +745,7 @@ app.addEventListener('submit',event=>{
  if(event.target.id!=='results-filters')return;
  event.preventDefault();
  const values=Object.fromEntries(new FormData(event.target));
- if(values.from>values.to||values.compareFrom>values.compareTo){
+ if(values.from>values.to||(values.mode!=='single'&&values.compareFrom>values.compareTo)){
   app.querySelector('#results-filter-error').textContent='En cada período, la fecha Desde debe ser anterior o igual a Hasta.';
   return;
  }
