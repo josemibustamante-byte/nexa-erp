@@ -22,6 +22,24 @@ function setResultsMonth(month){
   compareFrom:previous+'-01',compareTo:resultsMonthEnd(previous)};
 }
 
+const resultsClassFrequencies={
+ weekly:'1 vez por semana',twice:'2 veces por semana',single:'Clase suelta',unknown:'Frecuencia sin informar'
+};
+
+function resultsClassFrequency(name){
+ const normalized=normalizeSaleText(name);
+ if(/clase suelta/.test(normalized))return 'single';
+ const days=new Set(normalized.match(/lunes|martes|miercoles|jueves|viernes|sabado|domingo/g)??[]);
+ return days.size===2?'twice':days.size===1?'weekly':'unknown';
+}
+
+function resultsLineCategory(category,name){
+ const normalized=normalizeSaleText(category??'');
+ if(/^(bebida|bebidas|agua|aguas|alcohol|bebidas sin alcohol|bebidas alcoholicas|jugos)$/.test(normalized))return 'Bebidas';
+ if(normalized==='membresias'&&/\btickets?\b/.test(normalizeSaleText(name)))return 'Tickets';
+ return category||'Sin clasificar';
+}
+
 function resultsSaleLines(workspace){
  const products=new Map(workspace.products.map(product=>[product.code,product]));
  const byName=new Map();
@@ -34,13 +52,16 @@ function resultsSaleLines(workspace){
   return sale.lines.map(line=>{
    const service=!line.productCode&&services.get(line.name);
    const product=line.productCode?products.get(line.productCode):!service?byName.get(line.name):null;
-   const category=line.productCategory??product?.category??service;
+   const category=resultsLineCategory(line.productCategory??product?.category??service,line.name);
+   const name=category==='Arriendo'&&sale.monthlyAggregate?'Arriendo · sin desglose':line.name;
+   const code=line.productCode??product?.code??'recorded:'+category+':'+normalizeSaleText(name);
    const historical=Number.isFinite(line.unitCost);
    const unitCost=sale.historicalImport?null:historical?line.unitCost:product?.cost;
    const requiresCost=!service&&!credit;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
-   return {date:sale.date,hour,saleId:sale.id,credit,name:line.name,productCode:line.productCode??product?.code??(service?'service:'+line.name:undefined),
-    units:line.qty*(credit?-1:1),category:category||'Sin clasificar',amount,
+   return {date:sale.date,hour,saleId:sale.id,credit,name,productCode:code,monthlyAggregate:sale.monthlyAggregate===true,
+    summaryOnly:Boolean(sale.monthlyAggregate&&!line.productCode),frequency:category==='Clases'?resultsClassFrequency(name):'',
+    units:line.qty*(credit?-1:1),category,amount,
     cost:requiresCost&&Number.isFinite(unitCost)?unitCost*line.qty:0,
     estimated:requiresCost&&!historical&&Number.isFinite(unitCost),
     unknown:requiresCost&&!Number.isFinite(unitCost)};
@@ -51,7 +72,7 @@ function resultsSaleLines(workspace){
 function summarizeResults(lines,from,to){
  const summary={sales:0,cost:0,estimated:0,unknown:0,count:0,groups:new Map()};
  for(const line of lines){
-  if(line.date<from||line.date>to)continue;
+  if(!resultsLineInRange(line,from,to))continue;
   summary.sales+=line.amount;
   summary.cost+=line.cost;
   summary.estimated+=Number(line.estimated);
@@ -172,15 +193,20 @@ function resultsBarChart(series,labels,keys,id,{variation=false}={}){
 function resultsClassification(catalog,filter){
  const option=(value,label,selected)=>`<option value="${esc(value)}" ${value===selected?'selected':''}>${esc(label)}</option>`;
  const names=[...new Set(catalog.map(item=>item.category))].sort((a,b)=>a.localeCompare(b,'es-CL'));
- const available=new Map(catalog.filter(item=>!filter.category||item.category===filter.category).map(item=>[item.productCode,item.name]));
+ const available=new Map(catalog.filter(item=>(!filter.category||item.category===filter.category)&&
+  (!filter.frequency||item.frequency===filter.frequency)).map(item=>[item.productCode,item.name]));
  const products=[...available].filter(([code])=>code).sort(([,a],[,b])=>a.localeCompare(b,'es-CL'));
  return `<div class="results-classification">
   <label>Categoría <select name="category">${option('','Todas las categorías',filter.category)}${names.map(name=>option(name,name,filter.category)).join('')}</select></label>
+  ${filter.category==='Clases'?`<label>Frecuencia <select name="frequency">
+   ${option('','Todas las frecuencias',filter.frequency)}
+   ${Object.entries(resultsClassFrequencies).filter(([key])=>catalog.some(item=>item.frequency===key)).map(([key,label])=>option(key,label,filter.frequency)).join('')}
+  </select></label>`:''}
   <label>Producto <select name="product">${option('','Todos los productos',filter.product)}${products.map(([code,name])=>option(code,name,filter.product)).join('')}</select></label></div>`;
 }
 
-function resultsFilteredLines(lines,{category,product}){
- return lines.filter(line=>(!category||line.category===category)&&(!product||line.productCode===product));
+function resultsFilteredLines(lines,{category,product,frequency}){
+ return lines.filter(line=>(!category||line.category===category)&&(!product||line.productCode===product)&&(!frequency||line.frequency===frequency));
 }
 
 function resultsMonthlySeries(lines,month,span){
@@ -250,7 +276,8 @@ function resultsReportOutput(kind,state,allLines){
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
  const period=resultsInRange(lines,state.from,state.to);
  return (state.mode==='hourly'&&period.some(line=>!line.hour)?'<p class="muted">La vista por hora incluye las ventas con hora registrada.</p>':'')+
-  resultsBarChart(resultsAnalysisSeries(period,state),resultsMoneySeries,resultsMoneyKeys,kind);
+  (state.mode!=='monthly'&&period.some(line=>line.monthlyAggregate)?'<p class="muted">Los totales mensuales no tienen desglose por día ni hora. Para verlos, agrupa por mes.</p>':'')+
+  resultsBarChart(resultsAnalysisSeries(state.mode==='monthly'?period:period.filter(line=>!line.monthlyAggregate),state),resultsMoneySeries,resultsMoneyKeys,kind);
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
@@ -274,7 +301,10 @@ function resultsReportPanel(kind,allLines,catalog,month){
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
 
-const resultsInRange=(lines,from,to)=>lines.filter(line=>line.date>=from&&line.date<=to);
+function resultsLineInRange(line,from,to){
+ return line.date>=from&&line.date<=to&&(!line.monthlyAggregate||from<=line.date.slice(0,7)+'-01');
+}
+const resultsInRange=(lines,from,to)=>lines.filter(line=>resultsLineInRange(line,from,to));
 
 function resultsProducts(lines){
  const products=new Map();
@@ -289,6 +319,7 @@ function resultsProducts(lines){
 }
 
 function resultsAverageTicket(lines){
+ if(lines.some(line=>line.monthlyAggregate))return {count:0,value:null};
  const receipts=lines.filter(line=>!line.credit);
  const count=new Set(receipts.map(line=>line.saleId)).size;
  return {count,value:count?receipts.reduce((total,line)=>total+line.amount,0)/count:null};
@@ -337,12 +368,13 @@ function resultsProductDetail(period,baseline,filter,workspace){
    'No hay mermas registradas para estos filtros.');
  }
  if(resultsImpactMode==='most'||resultsImpactMode==='least'){
-  const ranking=[...resultsProducts(period).values()].filter(row=>row.units>0);
+  const ranking=[...resultsProducts(period.filter(line=>!line.summaryOnly)).values()].filter(row=>row.units>0);
   ranking.sort((a,b)=>(resultsImpactMode==='most'?b.units-a.units:a.units-b.units)||a.name.localeCompare(b.name,'es-CL'));
   return resultsProductTable('Hasta cinco productos, ordenados por unidades netas vendidas. Incluye solo productos con ventas netas positivas.',
    ['Producto','Unidades netas','Ventas netas'],ranking.slice(0,5).map(row=>[row.name,row.units,clp(row.amount)]),'No hay productos vendidos para estos filtros.');
  }
  const ticket=resultsImpactMode==='ticket';
+ if(ticket&&[...period,...baseline].some(line=>line.monthlyAggregate))return '<p>El ticket promedio requiere ventas individuales de ambos períodos.</p>';
  if(resultsExample){
   const rows=ticket?[['Barra de proteína',1800,2150],['Agua mineral',1200,1450],['Otros artículos',2000,2000]]:
    [['Energética',60000,49200],['Agua mineral',40000,32800]];
@@ -376,10 +408,12 @@ function resultsHighlights(period,baseline,category,current,comparison){
    return {name,before,after};
   }).sort((a,b)=>Math.abs(b.after-b.before)-Math.abs(a.after-a.before)||a.name.localeCompare(b.name,'es-CL'));
   const biggest=categoriesByChange[0];
-  ideas=[{kind:'ticket',topic:'El ticket promedio',before:older,after:newer,example:[5000,5600],action:'Ver qué productos explican el cambio'},
-   biggest?{kind:'category',item:biggest.name,topic:'Ventas de '+biggest.name,before:biggest.before,after:biggest.after,
-    context:'Mayor impacto por categoría',action:'Comparar productos'}:
-    {kind:'category',item:'Bebidas',topic:'Ventas de Bebidas',before:0,after:null,example:[100000,82000],action:'Comparar productos'}];
+  const hasMonthly=[...period,...baseline].some(line=>line.monthlyAggregate);
+  ideas=[
+   ...(!hasMonthly?[{kind:'ticket',topic:'El ticket promedio',before:older,after:newer,example:[5000,5600],action:'Ver qué productos explican el cambio'}]:[]),
+   ...(biggest?[{kind:'category',item:biggest.name,topic:'Ventas de '+biggest.name,before:biggest.before,after:biggest.after,
+    context:'Mayor impacto por categoría',action:'Comparar productos'}]:[])
+  ];
  }
  return `<section class="card results-highlights"><h2>Cambios destacados</h2>
   ${ideas.length?`<div class="results-highlight-list">${ideas.map(idea=>{
@@ -478,9 +512,11 @@ function resultsContext(){
  const {from,to,compareFrom,compareTo}=resultsFilters;
  const allLines=resultsSaleLines(workspace);
  const lines=resultsFilteredLines(allLines,resultsFilters);
+ const hasImportedCatalog=workspace.products.some(product=>product.importSource)||workspace.sales.some(sale=>sale.historicalImport);
  const catalog=[
-  ...workspace.products.map(product=>({category:product.category,productCode:product.code,name:product.name})),
-  ...plans.map(plan=>({category:plan.type==='Membresía'?'Membresías':'Tickets',productCode:'service:'+plan.name,name:plan.name})),
+  ...workspace.products.filter(product=>!hasImportedCatalog||product.importSource).map(product=>({
+   category:resultsLineCategory(product.category,product.name),productCode:product.code,name:product.name
+  })),
   ...allLines
  ];
  const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
@@ -494,6 +530,7 @@ function finance(){
  const {drivers,breakdown}=resultsComparison(current,comparison,resultsProductDetail(period,baseline,resultsFilters,workspace));
  const notes=[
   'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo de venta considera solo productos de inventario vendidos.',
+  ...(allLines.some(line=>line.monthlyAggregate)?['Los totales históricos mensuales se incluyen al seleccionar el mes completo. Arriendos y clases sueltas de caja figuran como totales cuando el archivo no trae el detalle.']:[]),
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
   ...(current.unknown||comparison.unknown?['Hay líneas sin costo identificable. Se muestra el costo conocido y se omite el resultado del período incompleto.']:[])
  ];
@@ -549,10 +586,14 @@ app.addEventListener('submit',event=>{
 app.addEventListener('change',event=>{
  const field=event.target;
  const form=field.form;
- if(form?.id==='results-filters'&&field.name==='category'){
+ const classificationChanged=field.name==='category'||field.name==='frequency';
+ if(form?.id==='results-filters'&&classificationChanged){
+  const state=Object.fromEntries(new FormData(form));
+  state.product='';
+  if(field.name==='category')state.frequency='';
   form.querySelector('[data-main-classification]').innerHTML='<legend>Clasificación</legend>'+
-   resultsClassification(resultsContext().catalog,{category:field.value,product:''});
-  form.elements.category.focus();
+   resultsClassification(resultsContext().catalog,state);
+  form.elements.namedItem(field.name)?.focus();
   return;
  }
  if(form?.dataset.resultsReport){
@@ -565,10 +606,11 @@ app.addEventListener('change',event=>{
   }
   if(!state.month)return;
   const {allLines,catalog}=resultsContext();
-  if(field.name==='category'){
+  if(classificationChanged){
    state.product='';
+   if(field.name==='category')state.frequency='';
    form.querySelector('[data-report-classification]').innerHTML='<legend>Clasificación</legend>'+resultsClassification(catalog,state);
-   form.elements.category.focus();
+   form.elements.namedItem(field.name)?.focus();
   }
   resultsReportFilters[kind]=state;
   form.nextElementSibling.innerHTML=resultsReportOutput(kind,state,allLines);
@@ -594,7 +636,7 @@ app.addEventListener('click',event=>{
  resultsImpactMode=kind==='ticket'?'ticket':kind==='waste'?'waste':'products';
  resultsExample=button.dataset.resultsExample==='yes'?(kind==='ticket'?'ticket':'beverages'):'';
  resultsProductFocus=kind==='product'?item:'';
- if(kind==='category'&&!resultsExample)resultsFilters={...resultsFilters,category:item,product:''};
+ if(kind==='category'&&!resultsExample)resultsFilters={...resultsFilters,category:item,product:'',frequency:''};
  render();
  const panel=app.querySelector('#results-impact');
  panel.scrollIntoView({block:'start'});
