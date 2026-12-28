@@ -339,14 +339,16 @@ function resultsAnalysisSeries(lines,{from,to,mode}){
  return series;
 }
 
-const resultsGoalModes={weekly:'Por semana',monthly:'Por mes'};
+const resultsGoalModes={weekly:'Por semana',monthly:'Por mes',daily:'Por día',weekday:'Por día de la semana'};
 
 function resultsGoalChart(lines,{from,to,mode}){
  const buckets=[];
  for(let start=from;start<=to;){
   const month=start.slice(0,7),monthEnd=resultsMonthEnd(month);
-  const end=(mode==='weekly'?[dateOffset(start,6),monthEnd,to]:[monthEnd,to]).sort()[0];
-  buckets.push({start,end,label:mode==='weekly'?'Semana '+(buckets.length+1):financeLabel(month,'short'),
+  const bucketEnd=mode==='weekly'?dateOffset(start,6):mode==='monthly'?monthEnd:start;
+  const end=[bucketEnd,monthEnd,to].sort()[0];
+  const label=mode==='weekly'?'Semana '+(buckets.length+1):mode==='monthly'?financeLabel(month,'short'):start.slice(8)+'/'+start.slice(5,7);
+  buckets.push({start,end,label,
    fullLabel:resultsRange(start,end),
    target:resultsMonthlyGoal*(Number(end.slice(8))-Number(start.slice(8))+1)/Number(monthEnd.slice(8))});
   start=dateOffset(end,1);
@@ -355,14 +357,26 @@ function resultsGoalChart(lines,{from,to,mode}){
   .map(({start})=>start.slice(0,7)));
  const estimated=lines.some(line=>line.monthlyAggregate&&months.has(line.date.slice(0,7)));
  const reportLines=estimated?estimateMonthlySaleDates(lines,months):lines;
- let sales=0,target=0;
- const series=buckets.map(row=>({...row,sales:(sales+=summarizeResults(reportLines,row.start,row.end).sales),
-  target:Math.round(target+=row.target)}));
- target=Math.round(target);
+ const totals=buckets.map(row=>({...row,sales:summarizeResults(reportLines,row.start,row.end).sales}));
+ const sales=totals.reduce((sum,row)=>sum+row.sales,0);
+ const target=Math.round(totals.reduce((sum,row)=>sum+row.target,0));
+ let series;
+ if(mode==='weekday'){
+  series=resultsWeekdays.map(day=>({label:day.slice(0,3),fullLabel:day,sales:0,target:0}));
+  for(const row of totals){
+   const weekday=(new Date(row.start+'T00:00:00Z').getUTCDay()+6)%7;
+   series[weekday].sales+=row.sales;
+   series[weekday].target+=row.target;
+  }
+  for(const row of series)row.target=Math.round(row.target);
+ }else{
+  let accumulatedSales=0,accumulatedTarget=0;
+  series=totals.map(row=>({...row,sales:(accumulatedSales+=row.sales),target:Math.round(accumulatedTarget+=row.target)}));
+ }
  const pct=sales/target*100;
  const amount=sales-target;
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
-  resultsBarChart(series,['Ventas acumuladas','Meta acumulada'],['sales','target'],'goal')+
+  resultsBarChart(series,mode==='weekday'?['Ventas netas','Meta por día de la semana']:['Ventas acumuladas','Meta acumulada'],['sales','target'],'goal',{scale:true})+
   `<div class="results-goal-kpis">
    ${[['Venta actual',clp(sales)],['Meta del período',clp(target)],['Variación en pesos',resultsSigned(amount),amount<0?'finance-negative':'finance-positive'],
     ['Cumplimiento',resultsPercent.format(pct)+' %'],['Pendiente',resultsPercent.format(Math.max(0,100-pct))+' %']].map(([label,value,tone])=>
