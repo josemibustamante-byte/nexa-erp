@@ -1,0 +1,72 @@
+'use strict';
+
+function simulationNumber(key){
+ let value=0;
+ for(const character of key)value=(Math.imul(value,31)+character.charCodeAt(0))>>>0;
+ return value;
+}
+
+function canSimulateProduct(line){
+ return line.monthlyAggregate&&!line.summaryOnly&&line.productCode&&
+  Number.isSafeInteger(line.units)&&line.units>0&&Number.isSafeInteger(line.amount)&&line.amount>=0;
+}
+
+function simulateProductSales(lines){
+ const source=lines.filter(canSimulateProduct);
+ const latest=new Map();
+ for(const line of source){
+  if(!latest.has(line.productCode)||latest.get(line.productCode).date<line.date)latest.set(line.productCode,line);
+ }
+ const costs=new Map([...latest].map(([code,line])=>{
+  const rate=line.category==='Bebidas'?.60:line.category==='Snacks'?.55:.60;
+  return [code,Math.round(line.amount/line.units*rate)];
+ }));
+ return source.flatMap(line=>{
+  const month=line.date.slice(0,7);
+  const days=Number(resultsMonthEnd(month).slice(8));
+  const key=month+'|'+line.productCode;
+  const weights=Array.from({length:days},(_,day)=>1+simulationNumber(key+'/day/'+(day+1))%5);
+  const totalWeight=weights.reduce((sum,weight)=>sum+weight,0);
+  const slots=new Map();
+  let throughDay=0,allocatedUnits=0;
+  const unitCost=costs.get(line.productCode);
+  for(let day=1;day<=days;day++){
+   throughDay+=weights[day-1];
+   const dayEnd=Math.floor(line.units*throughDay/totalWeight);
+   const date=month+'-'+String(day).padStart(2,'0');
+   while(allocatedUnits<dayEnd){
+    const index=allocatedUnits++;
+    const time=simulationNumber(key+'/time/'+day+'/'+index)%660;
+    const hour=String(11+Math.floor(time/60)).padStart(2,'0');
+    const minute=String(time%60).padStart(2,'0');
+    const slot=date+'T'+hour+':'+minute;
+    const entry=slots.get(slot)??{
+     ...line,date,hour,time:hour+':'+minute,saleId:'simulation:'+line.saleId+':'+line.productCode+':'+slot,
+     units:0,amount:0,cost:0,unitCost,monthlyAggregate:false,unknown:false,estimated:false
+    };
+    entry.units++;
+    entry.amount+=Math.floor((index+1)*line.amount/line.units)-Math.floor(index*line.amount/line.units);
+    entry.cost+=unitCost;
+    slots.set(slot,entry);
+   }
+  }
+  return [...slots.values()];
+ }).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)||a.name.localeCompare(b.name,'es-CL'));
+}
+
+function downloadResultsSimulation(lines){
+ const escape=value=>'"'+String(value).replace(/"/g,'""')+'"';
+ const spreadsheetText=value=>/^[=+\-@\t\r\n]/.test(value)?"'"+value:value;
+ const rows=[
+  ['Fecha simulada','Hora simulada','Código','Producto','Categoría','Unidades','Venta CLP','Costo unitario estimado CLP','Costo total estimado CLP','Origen'],
+  ...lines.map(line=>[line.date,line.time,spreadsheetText(line.productCode),spreadsheetText(line.name),
+   spreadsheetText(line.category),line.units,line.amount,line.unitCost,line.cost,'Simulación'])
+ ];
+ const csv='\uFEFF'+rows.map(row=>row.map(escape).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='nexa-ventas-simuladas.csv';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

@@ -2,6 +2,8 @@
 
 let resultsFilters;
 let resultsRecordedFilters;
+let resultsSimulation=false;
+let filtersBeforeSimulation;
 const resultsViewPreference='nexa-results-view';
 let resultsDemo=true;
 try{resultsDemo=sessionStorage.getItem(resultsViewPreference)!=='recorded';}catch{}
@@ -504,6 +506,7 @@ function resultsCash(from,to,source){
 
 function showRecordedResults(month){
  resultsDemo=false;
+ resultsSimulation=false;
  setResultsMonth(month);
  resultsExample='';
 }
@@ -512,17 +515,20 @@ function resultsContext(){
  const workspace=resultsDemo?resultsDemoWorkspace():data;
  if(!resultsFilters)setResultsMonth(resultsDemo?workspace.endMonth:today().slice(0,7));
  const {from,to,compareFrom,compareTo}=resultsFilters;
- const allLines=resultsSaleLines(workspace);
+ const recordedLines=resultsSaleLines(workspace);
+ const simulation=page==='finanzas'&&resultsSimulation&&!resultsDemo;
+ const allLines=simulation?simulateProductSales(recordedLines):recordedLines;
+ const canSimulate=!resultsDemo&&recordedLines.some(canSimulateProduct);
  const lines=resultsFilteredLines(allLines,resultsFilters);
  const hasImportedCatalog=workspace.products.some(product=>product.importSource)||workspace.sales.some(sale=>sale.historicalImport);
  const catalog=[
-  ...workspace.products.filter(product=>!hasImportedCatalog||product.importSource).map(product=>({
+  ...workspace.products.filter(product=>!simulation&&(!hasImportedCatalog||product.importSource)).map(product=>({
    category:resultsLineCategory(product.category,product.name),productCode:product.code,name:product.name
   })),
   ...allLines
  ];
  const period=resultsInRange(lines,from,to),baseline=resultsInRange(lines,compareFrom,compareTo);
- return {workspace,allLines,catalog,lines,period,baseline};
+ return {workspace,allLines,catalog,lines,period,baseline,simulation,canSimulate};
 }
 
 function resultsIncompleteMonths(lines,from,to){
@@ -540,7 +546,7 @@ function resultsPeriodNotice(months,label,period){
 }
 
 function finance(){
- const {workspace,allLines,catalog,lines,period,baseline}=resultsContext();
+ const {workspace,allLines,catalog,lines,period,baseline,simulation,canSimulate}=resultsContext();
  const {category,product,from,to,compareFrom,compareTo}=resultsFilters;
  const current=summarizeResults(lines,from,to),comparison=summarizeResults(lines,compareFrom,compareTo);
  const partial=resultsIncompleteMonths(lines,from,to);
@@ -557,9 +563,15 @@ function finance(){
   ...(current.unknown||comparison.unknown?['Faltan costos unitarios históricos. El costo, el resultado y el margen de esos períodos quedan sin datos.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
-  `<div class="row">${resultsDemo?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
-   <button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button></div>`)+
+  `<div class="row">${resultsDemo||simulation?'':'<button class="btn" data-open="cash">Registrar movimiento de caja</button>'}
+   ${canSimulate?`<button type="button" class="btn ${simulation?'primary':''}" data-results-simulation aria-pressed="${simulation}">${simulation?'Volver al histórico':'Simular ventas por día'}</button>`:''}
+   ${simulation?'':`<button type="button" class="btn ${resultsDemo?'primary':''}" data-results-demo>${resultsDemo?'Volver a datos registrados':'Ver demo de dos años'}</button>`}</div>`)+
   `${resultsDemo?`<div class="card results-demo-banner"><strong>Demostración · Datos ficticios</strong><span>${resultsRange(workspace.from,workspace.to)} · 24 meses completos</span></div>`:''}
+  ${simulation?`<div class="card results-demo-banner">
+   <strong>Simulación · Productos del histórico</strong>
+   <span>Los totales mensuales son los del Excel. Fechas, horas y costos son supuestos de prueba. Costo estimado: 60 % para bebidas y 55 % para snacks, sobre el precio promedio del último mes con ventas del producto.</span>
+   <button type="button" class="btn" data-results-download-simulation>Descargar CSV de la simulación</button>
+  </div>`:''}
   <form id="results-filters" class="card results-filters">
   <fieldset data-main-classification><legend>Clasificación</legend>${resultsClassification(catalog,resultsFilters)}</fieldset>
   <fieldset><legend>Período actual</legend><div class="row">
@@ -578,7 +590,7 @@ function finance(){
    ${resultsMetric('Margen sobre ventas',partial.length?null:current.margin,comparable?comparison.margin:null,'margin')}
   </div><p class="muted results-note">${notes.join(' ')}</p>
   ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades en el período actual</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
-  ${comparable?resultsHighlights(period,baseline,category,current,comparison):''}
+  ${comparable&&!simulation?resultsHighlights(period,baseline,category,current,comparison):''}
   <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
    ${resultsBarChart([
@@ -587,11 +599,34 @@ function finance(){
    ],resultsMoneySeries,resultsMoneyKeys,'comparison',{variation:true})}</section>${drivers??''}
   </div>
   <hr class="results-separator">
-  ${comparable?resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace)):''}
-  <div class="results-reports">${Object.keys(resultsReports).map(kind=>resultsReportPanel(kind,allLines,catalog,resultsDemo?workspace.endMonth:today().slice(0,7))).join('')}</div>
-  ${resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}
+  ${comparable&&!simulation?resultsImprovements(resultsImprovementProposals(period,baseline,resultsFilters,workspace)):''}
+  <div class="results-reports">${Object.keys(resultsReports).map(kind=>resultsReportPanel(kind,allLines,catalog,resultsDemo?workspace.endMonth:simulation?(allLines.at(-1)?.date.slice(0,7)??today().slice(0,7)):today().slice(0,7))).join('')}</div>
+  ${simulation?'':resultsCash(from,to,resultsDemo?workspace.movements:recordedCashMovements())}
   ${breakdown??''}`;
 }
+
+app.addEventListener('click',event=>{
+ if(event.target.closest('[data-results-download-simulation]')){
+  if(resultsSimulation)downloadResultsSimulation(resultsContext().allLines);
+  return;
+ }
+ if(!event.target.closest('[data-results-simulation]'))return;
+ if(resultsSimulation){
+  resultsSimulation=false;
+  resultsFilters=filtersBeforeSimulation;
+ }else{
+  const lastMonth=resultsContext().allLines.filter(canSimulateProduct).map(line=>line.date.slice(0,7)).sort().at(-1);
+  if(!lastMonth)return;
+  filtersBeforeSimulation=resultsFilters;
+  resultsSimulation=true;
+  setResultsMonth(lastMonth);
+ }
+ for(const kind of Object.keys(resultsReportFilters))delete resultsReportFilters[kind];
+ resultsImpactMode='drivers';
+ resultsProductFocus='';
+ render();
+ app.querySelector('[data-results-simulation]')?.focus({preventScroll:true});
+});
 
 app.addEventListener('click',event=>{
  const button=event.target.closest('[data-results-expand-period]');
