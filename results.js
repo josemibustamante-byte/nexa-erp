@@ -200,20 +200,30 @@ const resultsMonthlyGoal=15000000;
 const resultsReports={analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
 const resultsReportFilters={};
 
-function resultsBarChart(series,labels,keys,id,{variation=false}={}){
+function resultsBarChart(series,labels,keys,id,{variation=false,scale=false}={}){
  const values=series.flatMap(row=>keys.map(key=>row[key]??0));
  const max=values.reduce((largest,value)=>Math.max(largest,value),1);
  const min=values.reduce((smallest,value)=>Math.min(smallest,value),0);
- const baseline=max/(max-min)*100;
+ const rawStep=Math.max(1,(max-min)/4);
+ const unit=10**Math.floor(Math.log10(rawStep));
+ const step=[1,2,2.5,5,10].find(multiple=>multiple*unit>=rawStep)*unit;
+ const upper=scale?Math.ceil(max/step)*step:max;
+ const lower=scale?Math.floor(min/step)*step:min;
+ const divisions=scale?Math.round((upper-lower)/step):4;
+ const baseline=upper/(upper-lower)*100;
  return `<div class="results-chart-scroll" tabindex="0" role="region" aria-label="Gráfico ${esc(id)}">
-  <div class="results-chart" style="--months:${series.length};--baseline:${baseline}%">
+  <div class="${scale?'results-chart-with-scale':''}">
+  ${scale?`<div class="results-chart-scale" aria-label="Escala de ventas netas en pesos">
+   ${Array.from({length:divisions+1},(_,index)=>`<span style="--tick:${100*index/divisions}%">${clp(Math.round(upper-index*step))}</span>`).join('')}
+  </div>`:''}
+  <div class="results-chart" style="--months:${series.length};--baseline:${baseline}%;--grid-step:${100/divisions}%">
   ${series.map(row=>`<div class="results-chart-month"><div class="results-chart-bars">
    ${keys.map((key,index)=>{
-    const value=row[key],height=Math.abs(value??0)/(max-min)*100;
+    const value=row[key],height=Math.abs(value??0)/(upper-lower)*100;
     return `<span class="results-bar results-bar-${index}" style="--bar-height:${height}%;--bar-top:${baseline-(value>0?height:0)}%"
      title="${esc(row.fullLabel)} · ${labels[index]}: ${value===null?'Sin datos':clp(value)}" aria-hidden="true"></span>`;
    }).join('')}</div><small title="${esc(row.fullLabel)}">${esc(row.label)}</small></div>`).join('')}
-  </div></div>
+  </div></div></div>
   ${resultsChartFigures(series,labels,keys,id,variation)}`;
 }
 
@@ -366,7 +376,7 @@ function resultsReportOutput(kind,state,allLines){
  const series=resultsAnalysisSeries(eligible,{...state,from,to});
  const peak=series.reduce((best,row)=>row.sales>best.sales?row:best);
  return context+(peak.sales>0?`<p><strong>Mayor venta neta:</strong> ${esc(peak.fullLabel)} · ${clp(peak.sales)}</p>`:'')+
-  resultsBarChart(series,['Ventas netas'],['sales'],kind);
+  resultsBarChart(series,['Ventas netas'],['sales'],kind,{scale:true});
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
@@ -380,13 +390,17 @@ function resultsReportPanel(kind,allLines,catalog,month){
  return `${panel}
   <form data-results-report="${kind}">
    <fieldset><legend>Período</legend>
-   ${kind==='analysis'?resultsRangePicker('Elegir fechas','from','to',state.from,state.to,true):
+   ${kind==='analysis'?`<div class="results-analysis-period-controls">
+    ${resultsRangePicker('Elegir fechas','from','to',state.from,state.to,true)}
+    <select id="results-analysis-mode" aria-label="Agrupar ventas">
+     ${Object.entries(resultsChartModes).map(([value,label])=>`<option value="${value}" ${value===state.mode?'selected':''}>${label}</option>`).join('')}
+    </select>
+   </div>`:
     `<div class="results-classification">
      ${field('Mes','month','month','value="'+esc(state.month)+'"')}
      <label>Ver <select name="span">${spans.map(span=>`<option value="${span}" ${Number(state.span)===span?'selected':''}>${span===1?'Mes seleccionado':span+' meses'}</option>`).join('')}</select></label>
     </div>`}
    </fieldset>
-   ${kind==='analysis'?resultsModeSelect('results-analysis-mode','Agrupar ventas',resultsChartModes,state.mode):''}
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
   </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
 }
