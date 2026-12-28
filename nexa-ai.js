@@ -418,7 +418,7 @@ function openNexaModule(link) {
   inventoryRiskOnly=true;
  }
  const showResults=()=>{
-  const target=app.querySelector(link.module==='ventas'?'#sales-history-filters':link.module==='finanzas'?'#results-cash':'h1');
+  const target=app.querySelector(link.module==='ventas'?'#sales-history-filters':'h1');
   target?.scrollIntoView({block:'start'});
   if (target) {
    if (!target.hasAttribute('tabindex')) target.tabIndex=-1;
