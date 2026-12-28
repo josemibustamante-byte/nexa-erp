@@ -74,7 +74,7 @@ function resultsSaleLines(workspace){
     approximateUnitCost(line.price,category):null;
    const unitCost=Number.isFinite(registeredCost)?registeredCost:assumedCost;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
-   return {date:sale.date,hour,saleId:sale.id,credit,name,productCode:code,monthlyAggregate:sale.monthlyAggregate===true,
+   return {date:sale.date,hour,saleId:sale.id,credit,name,productCode:code,monthlyAggregate:sale.monthlyAggregate===true,historicalImport:sale.historicalImport===true,
     summaryOnly:Boolean(sale.monthlyAggregate&&!line.productCode),frequency:category==='Clases'?resultsClassFrequency(name):'',
     units:line.qty*(credit?-1:1),category,amount,
     cost:requiresCost&&Number.isFinite(unitCost)?unitCost*line.qty:0,
@@ -361,7 +361,8 @@ function resultsReportOutput(kind,state,allLines){
   resultsGoalChart(lines,state.month,Number(state.span));
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
  const {from,to}=state;
- const period=lines.filter(line=>line.monthlyAggregate?line.date>=from&&line.date.slice(0,7)+'-01'<=to:resultsLineInRange(line,from,to));
+ const reportLines=addHistoricalAnalysisTimes(lines,from,to);
+ const period=reportLines.filter(line=>line.monthlyAggregate?line.date>=from&&line.date.slice(0,7)+'-01'<=to:resultsLineInRange(line,from,to));
  const dated=period.filter(line=>!line.monthlyAggregate);
  const eligible=state.mode==='hourly'?dated.filter(line=>line.hour):dated;
  const notes=[
@@ -369,7 +370,8 @@ function resultsReportOutput(kind,state,allLines){
   ...(state.mode==='hourly'?[from===to?'Horarios del '+resultsDate(from)+'.':'Cada barra horaria reúne las ventas de esa hora en todo el período.']:[]),
   ...(period.some(line=>line.monthlyAggregate)?['Se excluyen los totales mensuales sin desglose por fecha.']:[]),
   ...(state.mode==='hourly'&&dated.some(line=>!line.hour)?['Se excluyen las ventas sin hora registrada.']:[]),
-  ...(eligible.some(line=>line.estimatedDate)?['Incluye fechas y horas estimadas de la simulación.']:[])
+  ...(eligible.some(line=>line.estimatedDate)?['Incluye fechas estimadas para ventas históricas.']:[]),
+  ...(state.mode==='hourly'&&eligible.some(line=>line.estimatedDate||line.estimatedHour)?['Incluye horarios de prueba para el histórico sin hora.']:[])
  ];
  const context=notes.map(note=>`<p class="muted">${note}</p>`).join('');
  if(!eligible.length)return context+'<p>No hay ventas con el detalle necesario para estos filtros.</p>';

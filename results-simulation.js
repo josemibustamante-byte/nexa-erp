@@ -77,6 +77,22 @@ function estimateMonthlySaleDates(lines,months){
  return [...remaining,...products,...summaries];
 }
 
+function addHistoricalAnalysisTimes(lines,from,to){
+ const months=new Set(['2026-09','2026-10','2026-11'].filter(month=>
+  month+'-01'<=to&&resultsMonthEnd(month)>=from));
+ const isHistorical=line=>line.historicalImport&&months.has(line.date.slice(0,7));
+ const imported=lines.filter(isHistorical);
+ if(!imported.length)return lines;
+ const expanded=estimateMonthlySaleDates(imported,months);
+ return [...lines.filter(line=>!isHistorical(line)),...expanded.map(line=>{
+  if(line.hour&&!line.estimatedDate)return line;
+  if(line.hour&&line.time)return line;
+  const key=line.saleId+'|'+line.date;
+  const slot=simulationNumber(key+'|'+simulationNumber(key+'|horario'))%660;
+  return {...line,hour:String(11+Math.floor(slot/60)).padStart(2,'0'),estimatedHour:true};
+ })];
+}
+
 function downloadResultsSimulation(lines){
  const escape=value=>'"'+String(value).replace(/"/g,'""')+'"';
  const spreadsheetText=value=>/^[=+\-@\t\r\n]/.test(value)?"'"+value:value;
