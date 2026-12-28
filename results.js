@@ -47,6 +47,9 @@ function resultsSaleLines(workspace){
  const byName=new Map();
  for(const product of workspace.products)byName.set(product.name,byName.has(product.name)?null:product);
  const services=new Map(plans.map(plan=>[plan.name,plan.type==='Membresía'?'Membresías':'Tickets']));
+ const dailyPasses=plans.filter(plan=>plan.days===1&&plan.visits===1);
+ const dailyNames=new Set(dailyPasses.map(plan=>normalizeSaleText(plan.name)));
+ const dailyCodes=new Set(dailyPasses.map(plan=>plan.code));
  return workspace.sales.filter(isRecordedSale).flatMap(sale=>{
   const credit=Boolean(sale.creditOf)||sale.documentType==='Nota de crédito'||sale.total<0;
   const time=sale.createdAt?new Date(sale.createdAt):null;
@@ -58,9 +61,15 @@ function resultsSaleLines(workspace){
    const name=category==='Arriendo'&&sale.monthlyAggregate?'Arriendo · sin desglose':line.name;
    const code=line.productCode??product?.code??'recorded:'+category+':'+normalizeSaleText(name);
    const historical=Number.isFinite(line.unitCost);
-   const requiresCost=!service&&!credit;
+   const normalizedName=normalizeSaleText(line.name);
+   const dailyEntry=!line.productCode&&!product&&(
+    dailyNames.has(normalizedName)||dailyCodes.has(line.code)||
+    /^(entrada|ticket|pase) diari[oa]$/.test(normalizedName)||
+    (sale.monthlyAggregate&&category==='Tickets'&&normalizedName.startsWith('entradas · total mensual'))
+   );
+   const requiresCost=!dailyEntry&&!credit;
    const registeredCost=historical?line.unitCost:sale.historicalImport?null:product?.cost;
-   const assumedCost=requiresCost&&!Number.isFinite(registeredCost)&&(line.productCode||product)?
+   const assumedCost=requiresCost&&!Number.isFinite(registeredCost)?
     approximateUnitCost(line.price,category):null;
    const unitCost=Number.isFinite(registeredCost)?registeredCost:assumedCost;
    const amount=(line.qty*line.price-(line.discountAmount??0))*(credit?-1:1);
@@ -583,10 +592,10 @@ function finance(){
  const units=product&&period.length&&!period.some(line=>line.summaryOnly)?period.reduce((sum,line)=>sum+line.units,0):null;
  const referenceUnits=product&&baseline.length&&!baseline.some(line=>line.summaryOnly)?baseline.reduce((sum,line)=>sum+line.units,0):null;
  const notes=[
-  'Ventas después de descuentos y devoluciones, sobre montos registrados. El costo de venta considera solo productos de inventario vendidos.',
+  'Ventas después de descuentos y devoluciones, sobre montos registrados. Las entradas diarias se consideran sin costo directo.',
   ...(allLines.some(line=>line.monthlyAggregate)?['Los totales históricos mensuales se incluyen al seleccionar el mes completo. Arriendos y clases sueltas de caja figuran como totales cuando el archivo no trae el detalle.']:[]),
   ...(current.estimated||comparison.estimated?['Para ventas antiguas sin costo guardado, se usa el costo actual como estimación.']:[]),
-  ...(current.assumed||comparison.assumed?['Costos estimados para productos sin costo histórico: 35 % del precio para bebidas, 30 % para snacks y 33 % para los demás productos.']:[]),
+  ...(current.assumed||comparison.assumed?['Costos estimados para ventas sin costo registrado: 35 % del precio para bebidas, 30 % para snacks y 33 % para los demás artículos y servicios.']:[]),
   ...(current.unknown||comparison.unknown?['Faltan costos unitarios históricos. El costo, el resultado y el margen de esos períodos quedan sin datos.']:[])
  ];
  return heading('Resultados','Compara las ventas, el costo de venta y el margen entre períodos.',
