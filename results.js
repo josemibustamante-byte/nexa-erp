@@ -571,18 +571,17 @@ function finance(){
   <form id="results-filters" class="card results-filters">
   <fieldset data-main-classification><legend>Clasificación</legend>${resultsClassification(catalog,resultsFilters)}</fieldset>
   <input type="hidden" name="mode" value="${comparing?'compare':'single'}">
-  <fieldset><legend>Un período</legend>
-   <button type="button" class="btn" data-results-period-mode="single" aria-pressed="${!comparing}">Seleccionar período</button>
+  <fieldset><legend><button type="button" class="btn" data-results-period-mode="single" aria-pressed="${!comparing}">Seleccionar período</button></legend>
    <div data-results-period-slot="single" ${comparing?'hidden':''}>${comparing?'':resultsRangePicker('Período seleccionado','from','to',from,to)}</div>
   </fieldset>
-  <fieldset><legend>Comparación</legend>
-   <button type="button" class="btn" data-results-period-mode="compare" aria-pressed="${comparing}">Comparar períodos</button>
+  <fieldset><legend><button type="button" class="btn" data-results-period-mode="compare" aria-pressed="${comparing}">Comparación</button></legend>
    <div data-results-period-slot="compare" ${comparing?'':'hidden'}>
     ${comparing?resultsRangePicker('Período actual','from','to',from,to):''}
     ${resultsRangePicker('Período comparado','compareFrom','compareTo',compareFrom,compareTo)}
    </div>
   </fieldset>
   <button type="submit" class="btn primary">Aplicar filtros</button><div id="results-filter-error" role="alert"></div>
+  <p class="muted results-mode-hint" role="status" hidden></p>
   </form>
   <p class="results-period muted"><strong>${comparing?'Período actual':'Período seleccionado'}:</strong> ${resultsRange(from,to)}${comparing?` · <strong>Período comparado:</strong> ${resultsRange(compareFrom,compareTo)}`:''}${category?' · '+esc(category):''}${product?' · '+esc(catalog.find(item=>item.productCode===product)?.name??product):''}</p>
   ${resultsPeriodNotice(partial,'Período actual','current')}
@@ -696,7 +695,12 @@ app.addEventListener('click',event=>{
  slot.prepend(current);
  for(const item of form.querySelectorAll('[data-results-period-slot]'))item.hidden=item!==slot;
  for(const item of form.querySelectorAll('[data-results-period-mode]'))item.setAttribute('aria-pressed',String(item===button));
- current.querySelector('[data-range-open]').click();
+ const hint=form.querySelector('.results-mode-hint');
+ const appliedMode=resultsFilters.mode??'compare';
+ hint.hidden=mode===appliedMode;
+ hint.textContent=hint.hidden?'':mode==='compare'
+  ?'Elige los rangos y presiona Aplicar filtros para ver la comparación.'
+  :'Elige el rango y presiona Aplicar filtros para ver un solo período.';
 });
 
 function updateResultsRangeLabel(picker){

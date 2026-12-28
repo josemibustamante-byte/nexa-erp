@@ -688,3 +688,5 @@ form[data-kind="stock"] textarea {
 .results-calendar-days button { min-height: 36px; border: 1px solid transparent; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
 .results-calendar-days button:hover { border-color: #087f83; }
 .results-calendar-days button[aria-pressed="true"] { background: #d9f4ef; color: #075c60; }
+
+.results-filters .results-mode-hint { grid-column: 1 / -1; margin: 0; }
