@@ -673,3 +673,7 @@ form[data-kind="stock"] textarea {
 .results-kpi-delta .results-kpi-value { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .results-kpi-delta .results-kpi-value strong { font-size: clamp(15px,1.5vw,21px); }
 .results-kpi-delta .results-kpi-value small { font-size: 12px; white-space: nowrap; }
+
+.results-integrated-highlights { margin: 10px 0 16px; }
+.results-integrated-highlights .results-highlight-list { grid-template-columns: minmax(0,1fr); }
+.results-integrated-highlights h3 { margin: 0 0 8px; }

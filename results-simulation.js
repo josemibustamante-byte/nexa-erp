@@ -17,7 +17,7 @@ function approximateUnitCost(unitPrice,category){
  return Math.round(unitPrice*rate);
 }
 
-function simulateProductSales(lines){
+function simulateProductSales(lines,{preserveCosts=false}={}){
  const source=lines.filter(canSimulateProduct);
  const latest=new Map();
  for(const line of source){
@@ -47,16 +47,34 @@ function simulateProductSales(lines){
     const slot=date+'T'+hour+':'+minute;
     const entry=slots.get(slot)??{
      ...line,date,hour,time:hour+':'+minute,saleId:'simulation:'+line.saleId+':'+line.productCode+':'+slot,
-     units:0,amount:0,cost:0,unitCost,monthlyAggregate:false,unknown:false,estimated:false
+     units:0,amount:0,cost:0,unitCost,monthlyAggregate:false,estimatedDate:true,
+     unknown:preserveCosts&&line.unknown,estimated:preserveCosts&&line.estimated
     };
     entry.units++;
     entry.amount+=Math.floor((index+1)*line.amount/line.units)-Math.floor(index*line.amount/line.units);
-    entry.cost+=unitCost;
+    entry.cost+=preserveCosts?Math.floor((index+1)*line.cost/line.units)-Math.floor(index*line.cost/line.units):unitCost;
     slots.set(slot,entry);
    }
   }
   return [...slots.values()];
  }).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)||a.name.localeCompare(b.name,'es-CL'));
+}
+
+function estimateMonthlySaleDates(lines,months){
+ if(!months.size)return lines;
+ const monthly=lines.filter(line=>line.monthlyAggregate&&months.has(line.date.slice(0,7)));
+ const remaining=lines.filter(line=>!line.monthlyAggregate||!months.has(line.date.slice(0,7)));
+ const products=simulateProductSales(monthly,{preserveCosts:true});
+ const summaries=monthly.filter(line=>!canSimulateProduct(line)).flatMap(line=>{
+  const month=line.date.slice(0,7);
+  const days=Number(resultsMonthEnd(month).slice(8));
+  const portion=(amount,index)=>Math.floor((index+1)*amount/days)-Math.floor(index*amount/days);
+  return Array.from({length:days},(_,index)=>({
+   ...line,date:dateOffset(month+'-01',index),units:portion(line.units,index),
+   amount:portion(line.amount,index),cost:portion(line.cost,index),monthlyAggregate:false,estimatedDate:true
+  }));
+ });
+ return [...remaining,...products,...summaries];
 }
 
 function downloadResultsSimulation(lines){
