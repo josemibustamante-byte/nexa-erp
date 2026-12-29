@@ -716,3 +716,6 @@ form[data-kind="stock"] textarea {
 .results-category-track::after { content: ''; position: absolute; left: var(--zero); height: 100%; border-left: 1px solid #b8c8d5; }
 .results-category-current { background: #078a81; }
 .results-category-previous { background: #7187a5; }
+
+.results-line-comparison .results-legend .results-bar-0 { background: #2563b2; }
+.results-line-comparison .results-legend .results-bar-1 { background: #b83242; }

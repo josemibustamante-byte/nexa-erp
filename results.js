@@ -261,25 +261,64 @@ function resultsPeriodLineChart(lines,from,to){
  return `<p class="muted">${monthly?'Agrupado por mes.':'Agrupado por día.'}</p>`+resultsSalesLineChart(series,'period');
 }
 
-function resultsSalesLineChart(series,id){
- const values=series.map(row=>row.sales??0);
+function resultsComparisonLineChart(period,baseline,filters){
+ const ranges=[[filters.from,filters.to],[filters.compareFrom,filters.compareTo]];
+ const longest=Math.max(...ranges.map(([start,end])=>(Date.parse(end)-Date.parse(start))/86400000+1));
+ const monthly=longest>62,weekly=!monthly&&longest>14;
+ const bucketSeries=(lines,[from,to])=>{
+  const months=new Set(!monthly?lines.filter(line=>line.monthlyAggregate).map(line=>line.date.slice(0,7)):[]);
+  const detailed=estimateMonthlySaleDates(lines,months);
+  const buckets=[];
+  for(let start=from;start<=to;){
+   const end=[to,monthly?resultsMonthEnd(start.slice(0,7)):dateOffset(start,weekly?6:0)].sort()[0];
+   buckets.push({sales:summarizeResults(detailed,start,end).sales,
+    label:monthly?start.slice(5,7)+'/'+start.slice(0,4):start.slice(8)+'/'+start.slice(5,7),
+    fullLabel:start===end?resultsDate(start):resultsRange(start,end)});
+   start=dateOffset(end,1);
+  }
+  return {buckets,estimated:months.size>0};
+ };
+ const actual=bucketSeries(period,ranges[0]),compared=bucketSeries(baseline,ranges[1]);
+ const rows=Array.from({length:Math.max(actual.buckets.length,compared.buckets.length)},(_,index)=>{
+  const now=actual.buckets[index],previous=compared.buckets[index];
+  const reference=[now?.label,previous?.label].filter(Boolean).join(' / ');
+  return {label:weekly?'Semana '+(index+1):reference,reference:weekly?reference:'',
+   fullLabel:'Actual: '+(now?.fullLabel??'—')+' · Comparado: '+(previous?.fullLabel??'—'),
+   sales:now?.sales??null,comparedSales:previous?.sales??null,
+   salesDate:now?.fullLabel,comparedSalesDate:previous?.fullLabel};
+ });
+ const metrics=[
+  {key:'sales',label:'Ventas netas actuales',color:'#2563b2'},
+  {key:'comparedSales',label:'Ventas netas comparadas',color:'#b83242'}
+ ];
+ return `<div class="results-line-comparison">
+  <p class="muted">Por ${monthly?'mes':weekly?'semana':'día'} desde el inicio de cada período. Las fechas del eje muestran actual / comparado.</p>
+  ${actual.estimated||compared.estimated?'<p class="muted">Los totales mensuales sin desglose se distribuyen con fechas estimadas.</p>':''}
+  ${resultsSalesLineChart(rows,'comparison',metrics)}
+ </div>`;
+}
+
+function resultsSalesLineChart(series,id,metrics=[{key:'sales',label:'Ventas netas',color:'#078a81'}]){
+ const values=series.flatMap(row=>metrics.map(({key})=>row[key]??0));
  const min=Math.min(0,...values),max=Math.max(1,...values);
  const x=index=>series.length===1?334:90+488*index/(series.length-1);
  const y=value=>170-150*(value-min)/(max-min);
  const ticks=Array.from({length:5},(_,index)=>min+(max-min)*index/4);
  const labelCount=Math.min(5,series.length);
  const labelIndexes=new Set(Array.from({length:labelCount},(_,i)=>labelCount===1?0:Math.round(i*(series.length-1)/(labelCount-1))));
- const path=series.map((row,index)=>row.sales===null?'':`${index===0||series[index-1].sales===null?'M':'L'}${x(index)} ${y(row.sales)}`).join(' ');
- return `<svg viewBox="0 0 600 200" width="100%" role="img" aria-label="Evolución de ventas netas" font-size="12">
+ return `<svg viewBox="0 0 600 ${series.some(row=>row.reference)?216:200}" width="100%" role="img" aria-label="Evolución de ventas netas" font-size="12">
    ${ticks.map((value,index)=>index>0&&Math.round(value)===Math.round(ticks[index-1])?'':`<line x1="90" x2="578" y1="${y(value)}" y2="${y(value)}" stroke="#d8e2ea"></line>
     <text x="84" y="${y(value)+4}" fill="currentColor" text-anchor="end">${clp(Math.round(value))}</text>`).join('')}
    ${series.map((row,index)=>labelIndexes.has(index)
-    ?`<text x="${x(index)}" y="190" text-anchor="${index===series.length-1&&series.length>1?'end':'middle'}" fill="currentColor">${esc(row.label)}</text>`:'').join('')}
-   <path d="${path}" fill="none" stroke="#078a81" stroke-width="2"></path>
-   ${series.map((row,index)=>row.sales===null?'':`<circle cx="${x(index)}" cy="${y(row.sales)}" r="3" fill="#078a81">
-    <title>${esc(row.fullLabel)} · Ventas netas: ${clp(row.sales)}</title></circle>`).join('')}
+    ?`<text x="${x(index)}" y="190" text-anchor="${index===series.length-1&&series.length>1?'end':'middle'}" fill="currentColor">${esc(row.label)}${row.reference?`<tspan x="${x(index)}" dy="14">${esc(row.reference)}</tspan>`:''}</text>`:'').join('')}
+   ${metrics.map(({key,label,color})=>{
+    const path=series.map((row,index)=>row[key]===null?'':`${index===0||series[index-1][key]===null?'M':'L'}${x(index)} ${y(row[key])}`).join(' ');
+    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2"></path>
+     ${series.map((row,index)=>row[key]===null?'':`<circle cx="${x(index)}" cy="${y(row[key])}" r="3" fill="${color}">
+      <title>${esc(row[key+'Date']??row.fullLabel)} · ${label}: ${clp(row[key])}</title></circle>`).join('')}`;
+   }).join('')}
   </svg>
-  ${resultsChartFigures(series,['Ventas netas'],['sales'],id,id==='comparison')}`;
+  ${resultsChartFigures(series,metrics.map(metric=>metric.label),metrics.map(metric=>metric.key),id)}`;
 }
 
 function resultsClassification(catalog,filter){
@@ -646,7 +685,6 @@ function finance(){
  const comparable=comparing&&!partial.length&&!partialCompare.length;
  const drivers=comparable?resultsImpact(resultsProductDetail(period,baseline,resultsFilters,workspace),resultsHighlights(period,baseline)):'';
  const breakdown=comparable||(!comparing&&!partial.length)?resultsBusinessLines(current,comparing?comparison:null):'';
- const visibleSales=(summary,months)=>months.length&&!summary.count?null:summary.sales;
  const units=(product||(!comparing&&category))&&period.length&&!period.some(line=>line.summaryOnly)?period.reduce((sum,line)=>sum+line.units,0):null;
  const referenceUnits=product&&baseline.length&&!baseline.some(line=>line.summaryOnly)?baseline.reduce((sum,line)=>sum+line.units,0):null;
  const notes=[
@@ -693,10 +731,7 @@ function finance(){
    <summary>${comparing?'Evolución por período y qué movió el resultado':'Ventas y productos del período'}</summary>
    <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
-   ${comparing?resultsSalesLineChart([
-    {...comparison,sales:visibleSales(comparison,partialCompare),label:'Comparado',fullLabel:'Comparado · '+resultsRange(compareFrom,compareTo)},
-    {...current,sales:visibleSales(current,partial),label:'Actual',fullLabel:'Actual · '+resultsRange(from,to),previous:comparable?comparison:null}
-   ],'comparison'):resultsPeriodLineChart(period,from,to)}</section>${comparing?(drivers??''):`<section class="card" id="results-period-products">
+   ${comparing?resultsComparisonLineChart(period,baseline,resultsFilters):resultsPeriodLineChart(period,from,to)}</section>${comparing?(drivers??''):`<section class="card" id="results-period-products">
     <h2>Productos más vendidos</h2>
     ${resultsProductRanking(period)}
    </section>`}
