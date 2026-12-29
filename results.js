@@ -155,10 +155,14 @@ const resultsComparisonHead=label=>`<colgroup><col class="results-comparison-nam
  <tr><th scope="col">Actual</th><th scope="col">Comparado</th></tr></thead>`;
 
 function resultsComparisonCells(now,previous){
+ return td(clp(now))+td(clp(previous))+resultsVariationCell(now,previous);
+}
+
+function resultsVariationCell(now,previous){
  const delta=now-previous;
  const direction=delta>0?'finance-positive':delta<0?'finance-negative':'';
  const percent=delta===0?'Sin variación':previous===0?'Sin base':resultsVariation(delta,previous);
- return `${td(clp(now))}${td(clp(previous))}<td class="results-comparison-variation ${direction}"><strong>${resultsSigned(delta)}</strong><small>${percent}</small></td>`;
+ return `<td class="results-comparison-variation ${direction}"><strong>${resultsSigned(delta)}</strong><small>${percent}</small></td>`;
 }
 
 function resultsImpact(detail,highlights){
@@ -170,27 +174,35 @@ function resultsImpact(detail,highlights){
 function resultsBusinessLines(current,comparison){
  const names=[...new Set([...current.groups.keys(),...(comparison?.groups.keys()??[])])].sort((a,b)=>a.localeCompare(b,'es-CL'));
  const rows=names.map(name=>({name,now:current.groups.get(name)??0,previous:comparison?.groups.get(name)??0}));
- const cells=(now,previous)=>comparison?resultsComparisonCells(now,previous):td(clp(now));
  const values=rows.flatMap(({now,previous})=>comparison?[now,previous]:[now]);
  const low=values.reduce((min,value)=>Math.min(min,value),0);
  const high=values.reduce((max,value)=>Math.max(max,value),0);
  const span=high-low||1;
- const bar=(label,value,tone)=>`<div class="results-category-bar"><span>${label}</span>
-  <div class="results-category-track" aria-hidden="true" style="--zero:${-low/span*100}%">
+ const bar=(value,tone)=>`<div class="results-category-track" style="--zero:${-low/span*100}%">
    <i class="${tone}" style="left:${(Math.min(0,value)-low)/span*100}%;width:${Math.abs(value)/span*100}%"></i>
-  </div><strong>${clp(value)}</strong></div>`;
- return `<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}><summary>Ventas por línea de negocio</summary>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por línea de negocio"><table class="results-comparison-table">
-  ${comparison?resultsComparisonHead('Categoría o línea'):'<thead><tr><th>Categoría o línea</th><th>Ventas netas</th></tr></thead>'}<tbody>
-  ${rows.map(({name,now,previous})=>`<tr>${td(name)}${cells(now,previous)}</tr>`).join('')||
-   `<tr><td colspan="${comparison?4:2}">No hay ventas para los filtros seleccionados.</td></tr>`}
-  </tbody><tfoot><tr><th scope="row">Total ventas</th>${cells(current.sales,comparison?.sales)}</tr></tfoot></table></div>
-  ${rows.length?`<section class="results-category-chart"><h2>Ventas netas por categoría</h2><ul>
-   ${rows.map(({name,now,previous})=>`<li><strong>${esc(name)}</strong>
-    ${bar(comparison?'Actual':'Ventas netas',now,'results-category-current')}
-    ${comparison?bar('Comparado',previous,'results-category-previous'):''}
-   </li>`).join('')}
-  </ul></section>`:''}</details>`;
+  </div>`;
+ const salesCells=(now,previous)=>td(clp(now))+(comparison?td(clp(previous)):'');
+ return `<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}>
+  <summary>Ventas por categoría de negocio</summary>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por categoría de negocio">
+   <table class="results-category-table ${comparison?'results-category-table-compare':''}">
+   <thead><tr><th scope="col">Categoría</th>
+    <th scope="col"><i class="results-category-swatch results-category-current" aria-hidden="true"></i>${comparison?'Actual':'Ventas netas'}</th>
+    ${comparison?'<th scope="col"><i class="results-category-swatch results-category-previous" aria-hidden="true"></i>Comparado</th>':''}
+    <th scope="col" class="results-category-plot">Ventas netas</th>
+    ${comparison?'<th scope="col">Variación</th>':''}
+   </tr></thead>
+   <tbody>${rows.map(({name,now,previous})=>`<tr><th scope="row">${esc(name)}</th>${salesCells(now,previous)}
+    <td class="results-category-plot"><div class="results-category-bars" aria-hidden="true">
+     ${bar(now,'results-category-current')}${comparison?bar(previous,'results-category-previous'):''}
+    </div></td>
+    ${comparison?resultsVariationCell(now,previous):''}</tr>`).join('')||
+    `<tr><td colspan="${comparison?5:3}">No hay ventas para los filtros seleccionados.</td></tr>`}</tbody>
+   <tfoot><tr><th scope="row">Total ventas</th>${salesCells(current.sales,comparison?.sales)}<td></td>
+    ${comparison?resultsVariationCell(current.sales,comparison.sales):''}</tr></tfoot>
+   </table>
+  </div>
+ </details>`;
 }
 
 function resultsModeSelect(id,label,modes,selected){
