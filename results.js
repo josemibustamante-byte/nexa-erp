@@ -184,7 +184,7 @@ function resultsBusinessLines(current,comparison){
   const percent=previous?resultsVariation(delta,previous):delta?'Sin base':'0 %';
   return td(clp(now))+td(clp(previous))+`<td class="${tone}">${resultsSigned(delta)}</td><td class="${tone}">${percent}</td>`;
  };
- return `<details id="results-business-lines" class="card operation-section ${comparison?'results-category-comparison':''}" ${app.querySelector('#results-business-lines')?.open?'open':''}>
+ return `<details id="results-business-lines" class="card operation-section results-foldout ${comparison?'results-category-comparison':''}" ${app.querySelector('#results-business-lines')?.open?'open':''}>
   <summary>Ventas por categoría de negocio</summary>
   ${series.length?`${resultsBarChart(series,labels,keys,'ventas por categoría',{scale:true,figures:false,scaleCeiling:6500000})}
    <details id="${figuresId}" class="operation-section" ${app.querySelector('#'+figuresId)?.open?'open':''}>
@@ -568,11 +568,9 @@ function resultsReportPanel(kind,allLines,catalog,month){
  const state=resultsReportFilters[kind]??={category:'',product:'',
   from:month+'-01',to:resultsMonthEnd(month),mode:kind==='goal'?'weekly':'weekday'};
  const modes=kind==='goal'?resultsGoalModes:resultsChartModes;
- const heading=`<h2>${resultsReports[kind]}</h2>`;
- const panel=kind==='goal'?
-  `<details id="results-goal-panel" class="card results-report" ${app.querySelector('#results-goal-panel')?.open?'open':''}><summary>${resultsReports[kind]}</summary>`:
-  `<section class="card results-report results-sales-analysis">${heading}`;
- return `${panel}
+ const id='results-'+kind+'-panel';
+ return `<details id="${id}" class="card results-report results-foldout ${kind==='analysis'?'results-sales-analysis':''}" ${app.querySelector('#'+id)?.open?'open':''}>
+  <summary>${resultsReports[kind]}</summary>
   <form data-results-report="${kind}" class="${kind==='goal'?'results-goal-filters':''}">
    <div class="results-analysis-period-controls">
     <fieldset><legend>Período</legend>
@@ -586,7 +584,7 @@ function resultsReportPanel(kind,allLines,catalog,month){
    </div>
    <fieldset data-report-classification><legend>Clasificación</legend>${resultsClassification(catalog,state)}</fieldset>
    ${kind==='goal'?'<button type="button" class="btn primary" data-register-sales-goal>Registrar metas</button>':''}
-  </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div>${kind==='goal'?'</details>':'</section>'}`;
+  </form><div data-report-output>${resultsReportOutput(kind,state,allLines)}</div></details>`;
 }
 
 function resultsLineInRange(line,from,to){
@@ -734,7 +732,7 @@ function resultsImprovementProposals(period,baseline,filter,workspace){
 }
 
 function resultsImprovements(proposals){
- return `<details class="card results-improvements" ${app.querySelector('details.results-improvements')?.open?'open':''}><summary>Propuestas de mejora</summary>
+ return `<details class="card results-improvements results-foldout" ${app.querySelector('details.results-improvements')?.open?'open':''}><summary>Propuestas de mejora</summary>
   <p class="muted">Acciones para probar según el período y la categoría seleccionados.${resultsDemo?' Basadas en datos ficticios.':''}</p>
   ${proposals.length?`<div class="results-improvement-list">${proposals.map(proposal=>`<article>
    <h3>${proposal.topic}</h3><strong>${esc(proposal.name)}</strong><p class="results-improvement-evidence">${esc(proposal.evidence)}</p>
@@ -840,7 +838,7 @@ function finance(){
   ${resultsKpiRows(current,comparison,partial,partialCompare,resultsFilters)}
   <p class="muted results-note">${notes.join(' ')}</p>
   ${units!==null?`<p class="results-note"><strong>${resultsPercent.format(units)} unidades netas vendidas</strong>${comparable&&referenceUnits!==null?` · ${resultsPercent.format(referenceUnits)} en el comparado`:''}</p>`:''}
-  <details id="results-comparison-panel" class="card operation-section results-comparison-panel" ${app.querySelector('#results-comparison-panel')?.open?'open':''}>
+  <details id="results-comparison-panel" class="card operation-section results-comparison-panel results-foldout" ${app.querySelector('#results-comparison-panel')?.open?'open':''}>
    <summary>${comparing?'Evolución por período y qué movió el resultado':'Ventas y productos del período'}</summary>
    <div class="results-grid results-comparison-grid">
    <section class="card"><h2>Evolución por período</h2>
