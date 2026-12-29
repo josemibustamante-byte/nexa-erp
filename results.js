@@ -176,10 +176,28 @@ function resultsBusinessLines(current,comparison){
  const series=names.map(name=>({label:name,fullLabel:name,sales:current.groups.get(name)??0,compared:comparison?.groups.get(name)??0}));
  const labels=comparison?['Actual','Comparado']:['Ventas netas'];
  const keys=comparison?['sales','compared']:['sales'];
+ const figuresId='results-business-category-figures';
+ const cells=(now,previous)=>{
+  if(!comparison)return td(clp(now));
+  const delta=now-previous;
+  const tone=delta>0?'finance-positive':delta<0?'finance-negative':'';
+  const percent=previous?resultsVariation(delta,previous):delta?'Sin base':'0 %';
+  return td(clp(now))+td(clp(previous))+`<td class="${tone}">${resultsSigned(delta)}</td><td class="${tone}">${percent}</td>`;
+ };
  return `<details id="results-business-lines" class="card operation-section ${comparison?'results-category-comparison':''}" ${app.querySelector('#results-business-lines')?.open?'open':''}>
   <summary>Ventas por categoría de negocio</summary>
-  ${series.length?resultsBarChart(series,labels,keys,'ventas por categoría',{scale:true,figures:false,scaleCeiling:6500000}):
-   '<p>No hay ventas para los filtros seleccionados.</p>'}
+  ${series.length?`${resultsBarChart(series,labels,keys,'ventas por categoría',{scale:true,figures:false,scaleCeiling:6500000})}
+   <details id="${figuresId}" class="operation-section" ${app.querySelector('#'+figuresId)?.open?'open':''}>
+    <summary>Ver cifras del gráfico</summary>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Cifras de ventas por categoría">
+     <table><thead><tr><th scope="col">Categoría</th>
+      ${(comparison?['Actual','Comparado','Variación','% de variación']:labels).map(label=>`<th scope="col">${label}</th>`).join('')}
+     </tr></thead>
+     <tbody>${series.map(row=>`<tr><th scope="row">${esc(row.label)}</th>${cells(row.sales,row.compared)}</tr>`).join('')}</tbody>
+     <tfoot><tr><th scope="row">Total ventas</th>${cells(current.sales,comparison?.sales)}</tr></tfoot>
+     </table>
+    </div>
+   </details>`:'<p>No hay ventas para los filtros seleccionados.</p>'}
  </details>`;
 }
 
