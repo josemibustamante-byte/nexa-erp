@@ -1041,9 +1041,15 @@ function populateResultsGoalEditor(form){
  month.closest('label').hidden=!monthly;
  date.closest('label').hidden=!weekly;
  const key=monthly?month.value:weekly?(date.value&&resultsGoalWeek(date.value)):'default';
- form.elements.amount.value=resultsGoalSettings(form.dataset.goalCategory)?.[frequency]?.[key]??'';
+ const savedAmount=resultsGoalSettings(form.dataset.goalCategory)?.[frequency]?.[key];
+ form.elements.amount.value=savedAmount??'';
+ form.querySelector('[type=submit]').textContent=frequency==='recurringWeekly'?'Guardar para todas las semanas':'Guardar meta';
  form.querySelector('[data-goal-editor-period]').textContent=weekly&&key?'Semana del '+resultsRange(key,dateOffset(key,6)):
-  frequency==='recurringWeekly'?'Se aplica a todas las semanas. Las metas de semanas específicas tienen prioridad.':'';
+  frequency==='recurringWeekly'?(savedAmount===undefined?'Aún no hay una meta guardada para todas las semanas.':
+   'Meta guardada para cada semana: '+clp(savedAmount)+'.'):'';
+ form.querySelector('[data-goal-editor-rule]').textContent=frequency==='recurringWeekly'
+  ?'Se aplica también al cambiar de mes. Las metas de semanas específicas tienen prioridad.'
+  :'Una meta semanal reemplaza la parte de la meta mensual correspondiente a esa semana.';
  form.querySelector('[role=alert]').textContent='';
 }
 
@@ -1058,7 +1064,7 @@ app.addEventListener('click',event=>{
   ${field('Fecha de la semana','date','date','required value="'+esc(start)+'"')}
   <p class="muted" data-goal-editor-period></p>
   ${field('Meta de ventas netas (CLP)','amount','number','required min="1" max="999999999999" step="1"')}
-  <p class="muted">Una meta semanal reemplaza la parte de la meta mensual correspondiente a esa semana.</p>
+  <p class="muted" data-goal-editor-rule></p>
   <p role="alert"></p>
   <div class="row"><button type="button" class="btn" data-close-goal-editor>Cancelar</button><button type="submit" class="btn primary">Guardar meta</button></div>
  </form>`;
@@ -1071,7 +1077,7 @@ app.addEventListener('click',event=>{
   if(prior){
    form.elements.amount.value=prior[1];
    form.querySelector('[data-goal-editor-period]').textContent=
-    'Monto sugerido desde la semana del '+resultsDate(prior[0])+'. Al guardar, quedará como meta para cada semana.';
+    'Aún no hay una meta guardada para todas las semanas. Sugerencia: '+clp(prior[1])+' de la semana del '+resultsDate(prior[0])+'.';
   }
  }
  resultsGoalEditor.showModal();
@@ -1101,7 +1107,11 @@ resultsGoalEditor.addEventListener('submit',async event=>{
  const goals=data.salesGoals??{};
  const settings=resultsGoalSettings(goalCategory)??{};
  const updated={...settings,[frequency]:{...settings[frequency],[key]:value}};
+ const submit=form.querySelector('[type=submit]');
+ const submitLabel=submit.textContent;
  form.inert=true;
+ submit.textContent='Guardando…';
+ form.querySelector('[role=alert]').textContent='';
  data.salesGoals=goalCategory?{...goals,categories:{...goals.categories,[goalCategory]:updated}}:updated;
  try{
   const saved=await save();
@@ -1111,6 +1121,7 @@ resultsGoalEditor.addEventListener('submit',async event=>{
   form.querySelector('[role=alert]').textContent=error.message;
   return;
  }finally{
+  submit.textContent=submitLabel;
   form.inert=false;
  }
  resultsGoalEditor.close();
