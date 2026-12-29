@@ -707,27 +707,13 @@ form[data-kind="stock"] textarea {
 .results-chart-scale span { grid-area: 1 / 1; align-self: start; position: relative; top: var(--tick); transform: translateY(-50%); white-space: nowrap; }
 @media (max-width: 520px) { .results-analysis-period-controls { grid-template-columns: minmax(0, 1fr); } }
 
-.results-category-table { min-width: 360px; }
-.results-category-table-compare { min-width: 620px; }
-.results-category-table td, .results-category-table th { vertical-align: middle; }
-.results-category-table th, .results-category-table td:not(.results-category-plot) { font-variant-numeric: tabular-nums; }
-.results-category-table th:not(:first-child), .results-category-table td:not(.results-category-plot) { white-space: nowrap; }
-.results-category-table .results-category-plot { width: 48%; }
-.results-category-table tfoot td, .results-category-table tfoot th { background: #e6f6f2; font-weight: 700; }
-.results-category-bars { display: grid; gap: 5px; }
-.results-category-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-.results-category-track { position: relative; height: 10px; background: #edf2f6; border-radius: 3px; }
-.results-category-track i { position: absolute; inset-block: 0; border-radius: 3px; }
-.results-category-track::after { content: ''; position: absolute; left: var(--zero); height: 100%; border-left: 1px solid #b8c8d5; }
-.results-category-current { background: #078a81; }
-.results-category-previous { background: #7187a5; }
-
-.results-line-comparison .results-legend .results-bar-0 { background: #2563b2; }
-.results-line-comparison .results-legend .results-bar-1 { background: #b83242; }
-
-.results-goal-filters > button { min-height: 42px; white-space: normal; }
-@media (min-width: 901px) {
- .results-report .results-goal-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; }
+#results-business-lines { --results-bars-height: 270px; }
+#results-business-lines .results-chart { grid-template-columns: repeat(var(--months), minmax(82px, 1fr)); min-width: calc(var(--months) * 82px); }
+#results-business-lines .results-chart-month small { display: block; margin-top: 5px; line-height: 1.25; }
+#results-business-lines .results-chart-bars .results-bar-0 { left: 35%; width: 30%; }
+#results-business-lines.results-category-comparison .results-chart-bars .results-bar-0 { left: 20%; width: 28%; }
+#results-business-lines .results-chart-bars .results-bar-1 { left: 52%; width: 28%; }
+.results-report .results-goal-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; }
  .results-goal-filters > .results-analysis-period-controls { display: contents; }
 }
 #results-goal-editor form { display: grid; gap: 10px; }

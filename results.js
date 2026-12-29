@@ -173,35 +173,13 @@ function resultsImpact(detail,highlights){
 
 function resultsBusinessLines(current,comparison){
  const names=[...new Set([...current.groups.keys(),...(comparison?.groups.keys()??[])])].sort((a,b)=>a.localeCompare(b,'es-CL'));
- const rows=names.map(name=>({name,now:current.groups.get(name)??0,previous:comparison?.groups.get(name)??0}));
- const values=rows.flatMap(({now,previous})=>comparison?[now,previous]:[now]);
- const low=values.reduce((min,value)=>Math.min(min,value),0);
- const high=values.reduce((max,value)=>Math.max(max,value),0);
- const span=high-low||1;
- const bar=(value,tone)=>`<div class="results-category-track" style="--zero:${-low/span*100}%">
-   <i class="${tone}" style="left:${(Math.min(0,value)-low)/span*100}%;width:${Math.abs(value)/span*100}%"></i>
-  </div>`;
- const salesCells=(now,previous)=>td(clp(now))+(comparison?td(clp(previous)):'');
- return `<details id="results-business-lines" class="card operation-section" ${app.querySelector('#results-business-lines')?.open?'open':''}>
+ const series=names.map(name=>({label:name,fullLabel:name,sales:current.groups.get(name)??0,compared:comparison?.groups.get(name)??0}));
+ const labels=comparison?['Actual','Comparado']:['Ventas netas'];
+ const keys=comparison?['sales','compared']:['sales'];
+ return `<details id="results-business-lines" class="card operation-section ${comparison?'results-category-comparison':''}" ${app.querySelector('#results-business-lines')?.open?'open':''}>
   <summary>Ventas por categoría de negocio</summary>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Ventas por categoría de negocio">
-   <table class="results-category-table ${comparison?'results-category-table-compare':''}">
-   <thead><tr><th scope="col">Categoría</th>
-    <th scope="col"><i class="results-category-swatch results-category-current" aria-hidden="true"></i>${comparison?'Actual':'Ventas netas'}</th>
-    ${comparison?'<th scope="col"><i class="results-category-swatch results-category-previous" aria-hidden="true"></i>Comparado</th>':''}
-    <th scope="col" class="results-category-plot">Ventas netas</th>
-    ${comparison?'<th scope="col">Variación</th>':''}
-   </tr></thead>
-   <tbody>${rows.map(({name,now,previous})=>`<tr><th scope="row">${esc(name)}</th>${salesCells(now,previous)}
-    <td class="results-category-plot"><div class="results-category-bars" aria-hidden="true">
-     ${bar(now,'results-category-current')}${comparison?bar(previous,'results-category-previous'):''}
-    </div></td>
-    ${comparison?resultsVariationCell(now,previous):''}</tr>`).join('')||
-    `<tr><td colspan="${comparison?5:3}">No hay ventas para los filtros seleccionados.</td></tr>`}</tbody>
-   <tfoot><tr><th scope="row">Total ventas</th>${salesCells(current.sales,comparison?.sales)}<td></td>
-    ${comparison?resultsVariationCell(current.sales,comparison.sales):''}</tr></tfoot>
-   </table>
-  </div>
+  ${series.length?resultsBarChart(series,labels,keys,'ventas por categoría',{scale:true,figures:false,scaleCeiling:6500000}):
+   '<p>No hay ventas para los filtros seleccionados.</p>'}
  </details>`;
 }
 
@@ -224,21 +202,22 @@ const resultsMonthlyGoal=15000000;
 const resultsReports={analysis:'Análisis de ventas',goal:'Meta y cumplimiento de las ventas'};
 const resultsReportFilters={};
 
-function resultsBarChart(series,labels,keys,id,{variation=false,scale=false,figures=true}={}){
+function resultsBarChart(series,labels,keys,id,{variation=false,scale=false,figures=true,scaleCeiling=0}={}){
  const values=series.flatMap(row=>keys.map(key=>row[key]??0));
  const max=values.reduce((largest,value)=>Math.max(largest,value),1);
  const min=values.reduce((smallest,value)=>Math.min(smallest,value),0);
  const rawStep=Math.max(1,(max-min)/4);
  const unit=10**Math.floor(Math.log10(rawStep));
  const step=[1,2,2.5,5,10].find(multiple=>multiple*unit>=rawStep)*unit;
- const upper=scale?Math.ceil(max/step)*step:max;
+ const fixedCeiling=scaleCeiling>=max&&min===0;
+ const upper=fixedCeiling?scaleCeiling:scale?Math.ceil(max/step)*step:max;
  const lower=scale?Math.floor(min/step)*step:min;
- const divisions=scale?Math.round((upper-lower)/step):4;
+ const divisions=fixedCeiling?5:scale?Math.round((upper-lower)/step):4;
  const baseline=upper/(upper-lower)*100;
  return `<div class="results-chart-scroll" tabindex="0" role="region" aria-label="Gráfico ${esc(id)}">
   <div class="${scale?'results-chart-with-scale':''}">
   ${scale?`<div class="results-chart-scale" aria-label="Escala de ventas netas en pesos">
-   ${Array.from({length:divisions+1},(_,index)=>`<span style="--tick:${100*index/divisions}%">${clp(Math.round(upper-index*step))}</span>`).join('')}
+   ${Array.from({length:divisions+1},(_,index)=>`<span style="--tick:${100*index/divisions}%">${clp(Math.round(upper-index*(upper-lower)/divisions))}</span>`).join('')}
   </div>`:''}
   <div class="results-chart" style="--months:${series.length};--baseline:${baseline}%;--grid-step:${100/divisions}%">
   ${series.map(row=>`<div class="results-chart-month"><div class="results-chart-bars">
