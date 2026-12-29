@@ -390,16 +390,54 @@ function resultsGoalSettings(category){
  return Object.hasOwn(goals?.categories??{},category)?goals.categories[category]:undefined;
 }
 
-function resultsDailyGoal(date,category=''){
- const goals=resultsGoalSettings(category);
- const week=resultsGoalWeek(date);
- const weekly=goals?.weekly?.[week]??goals?.recurringWeekly?.default;
+function resultsGoalAllocation(date,settings){
+ const weekly=settings?.weekly?.[resultsGoalWeek(date)]??settings?.recurringWeekly?.default;
  const month=date.slice(0,7);
- const amount=weekly??goals?.monthly?.[month]??(category?null:resultsMonthlyGoal);
- if(amount===null)return null;
- const index=weekly!==undefined?resultsWeekdayIndex(date)+1:Number(date.slice(8));
- const length=weekly!==undefined?7:Number(resultsMonthEnd(month).slice(8));
- return Math.round(amount*index/length)-Math.round(amount*(index-1)/length);
+ const amount=weekly??settings?.monthly?.[month];
+ if(amount===undefined)return null;
+ const index=weekly===undefined?Number(date.slice(8)):resultsWeekdayIndex(date)+1;
+ const length=weekly===undefined?Number(resultsMonthEnd(month).slice(8)):7;
+ return {rate:amount/length,rounded:Math.round(amount*index/length)-Math.round(amount*(index-1)/length)};
+}
+
+function resultsDailyGoal(date,category=''){
+ const goal=resultsGoalAllocation(date,resultsGoalSettings(category));
+ if(category)return goal?.rounded??null;
+ const categories=Object.values(data.salesGoals?.categories??{});
+ if(goal)return goal.rounded;
+ if(categories.length)return categories.reduce((sum,settings)=>sum+(resultsGoalAllocation(date,settings)?.rounded??0),0);
+ const index=Number(date.slice(8)),length=Number(resultsMonthEnd(date.slice(0,7)).slice(8));
+ return Math.round(resultsMonthlyGoal*index/length)-Math.round(resultsMonthlyGoal*(index-1)/length);
+}
+
+function resultsGoalConflict(goals,frequency,key){
+ const categories=Object.values(goals.categories??{});
+ if(!categories.length)return '';
+ const dates=new Set();
+ const addRange=(from,to)=>{
+  for(let day=from;day<=to;day=dateOffset(day,1))dates.add(day);
+ };
+ if(frequency==='monthly')addRange(key+'-01',resultsMonthEnd(key));
+ else if(frequency==='weekly')addRange(key,dateOffset(key,6));
+ else{
+  const allSettings=[goals,...categories];
+  for(const settings of allSettings){
+   for(const month of Object.keys(settings.monthly??{}))addRange(month+'-01',resultsMonthEnd(month));
+   for(const week of Object.keys(settings.weekly??{}))addRange(week,dateOffset(week,6));
+  }
+  const recurringTotal=categories.reduce((sum,settings)=>sum+(settings.recurringWeekly?.default??0),0);
+  const recurringLimit=goals.recurringWeekly?.default;
+  if(recurringLimit!==undefined&&recurringTotal>recurringLimit)
+   return 'Las metas semanales de las categorías suman '+clp(recurringTotal)+' y superan la meta general de '+clp(recurringLimit)+'.';
+ }
+ for(const day of dates){
+  const general=resultsGoalAllocation(day,goals);
+  if(!general)continue;
+  const allocated=categories.reduce((sum,settings)=>sum+(resultsGoalAllocation(day,settings)?.rate??0),0);
+  if(allocated-general.rate>0.0001)
+   return 'Para el '+resultsDate(day)+', las metas de categoría superan la meta general al repartirlas entre los días. Ajusta el monto o aumenta la meta general.';
+ }
+ return '';
 }
 
 function resultsGoalChart(lines,{from,to,mode,category}){
@@ -410,9 +448,12 @@ function resultsGoalChart(lines,{from,to,mode,category}){
  const reportLines=estimated?estimateMonthlySaleDates(lines,months):lines;
  const byDate=resultsGroupLines(resultsInRange(reportLines,from,to),'date');
  const series=[];
- let days=0,missingDays=0;
+ let days=0,missingDays=0,generalTotal=0,allocatedTotal=0;
+ const categorySettings=Object.values(data.salesGoals?.categories??{});
  for(let day=from;day<=to;day=dateOffset(day,1)){
   const target=resultsDailyGoal(day,category);
+  generalTotal+=category?resultsDailyGoal(day):target;
+  if(!category)allocatedTotal+=categorySettings.reduce((sum,settings)=>sum+(resultsGoalAllocation(day,settings)?.rounded??0),0);
   if(!weekly||day===from||resultsWeekdayIndex(day)===0){
    series.push({label:weekly?'Semana '+(series.length+1):day.slice(8)+'/'+day.slice(5,7),
     start:day,fullLabel:resultsDate(day),sales:0,target:0,missingDays:0});
@@ -436,6 +477,9 @@ function resultsGoalChart(lines,{from,to,mode,category}){
  const recurring=resultsGoalSettings(category)?.recurringWeekly?.default;
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
   (recurring?`<p><strong>Meta base por semana completa:</strong> ${clp(recurring)}</p>`:'')+
+  (!category&&categorySettings.length?`<p><strong>Asignado a categorías:</strong> ${clp(allocatedTotal)} ·
+   ${allocatedTotal>target?'Exceso sobre la meta general: '+clp(allocatedTotal-target):'Por repartir: '+clp(target-allocatedTotal)}</p>`:'')+
+  (category&&hasGoals&&generalTotal>0?`<p><strong>Parte de la meta general:</strong> ${resultsPercent.format(target/generalTotal*100)} %</p>`:'')+
   (missingDays?`<p class="muted">${hasGoals?'Hay fechas del período sin meta de categoría.':'Esta categoría aún no tiene metas para las fechas elegidas.'}</p>`:'')+
   resultsBarChart(series.map(row=>row.missingDays?{...row,target:null}:row),['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
   `<div class="results-goal-kpis">
@@ -1107,12 +1151,18 @@ resultsGoalEditor.addEventListener('submit',async event=>{
  const goals=data.salesGoals??{};
  const settings=resultsGoalSettings(goalCategory)??{};
  const updated={...settings,[frequency]:{...settings[frequency],[key]:value}};
+ const nextGoals=goalCategory?{...goals,categories:{...goals.categories,[goalCategory]:updated}}:updated;
+ const conflict=resultsGoalConflict(nextGoals,frequency,key);
+ if(conflict){
+  form.querySelector('[role=alert]').textContent=conflict;
+  return;
+ }
  const submit=form.querySelector('[type=submit]');
  const submitLabel=submit.textContent;
  form.inert=true;
  submit.textContent='Guardando…';
  form.querySelector('[role=alert]').textContent='';
- data.salesGoals=goalCategory?{...goals,categories:{...goals.categories,[goalCategory]:updated}}:updated;
+ data.salesGoals=nextGoals;
  try{
   const saved=await save();
   const cadence=frequency==='recurringWeekly'?'por semana':frequency==='monthly'?'para el mes elegido':'para la semana elegida';
