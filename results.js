@@ -250,7 +250,7 @@ function resultsBarChart(series,labels,keys,id,{variation=false,scale=false,figu
 
 function resultsChartFigures(series,labels,keys,id,variation=false,figures=true){
  return `<div class="row results-legend">${labels.map((label,index)=>`<span><i class="results-bar-${index}"></i>${label}</span>`).join('')}</div>
-  ${figures?`<details class="operation-section" id="${id}-figures" ${(app.querySelector('#'+id+'-figures')?.open??(id==='comparison'))?'open':''}><summary>Ver cifras del gráfico</summary>
+  ${figures?`<details class="operation-section" id="${id}-figures" ${app.querySelector('#'+id+'-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
    <div class="table-wrap"><table><thead><tr><th>Intervalo</th>${labels.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
    <tbody>${series.map(row=>`<tr>${td(row.fullLabel)}${keys.map(key=>variation&&row.previous?resultsChartCell(row,row.previous,key):td(row[key]===null?'Sin datos':clp(row[key]))).join('')}</tr>`).join('')}</tbody>
    </table></div></details>`:''}`;

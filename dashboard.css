@@ -727,19 +727,18 @@ form[data-kind="stock"] textarea {
 }
 
 .results-foldout:not([open]) {
- background: #e8f8f3;
- border-color: #ace0d3;
+ background: #08777a;
+ border-color: #08777a;
 }
 .results-foldout > summary {
  cursor: pointer;
  font-weight: 700;
+ color: #fff;
 }
-.results-foldout:not([open]) > summary { color: #07695e; }
-.results-foldout[open] { border-color: #99cfc3; }
+.results-foldout[open] { border-color: #08777a; }
 .results-foldout[open] > summary {
- background: #fff2df;
- color: #70451c;
- border: 1px solid #efcf9f;
+ background: #075e63;
+ border: 1px solid #075e63;
  border-radius: 10px;
  padding: 9px 12px;
  margin-bottom: 12px;

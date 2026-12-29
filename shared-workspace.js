@@ -134,7 +134,7 @@ document.addEventListener('click',async event=>{
   sharedReady=true;
   document.querySelector('#nexa-ai-launch').hidden=false;
   render();
-  scrollWorkspaceSection();
+  scrollWorkspaceSection({reload:performance.getEntriesByType('navigation')[0]?.type==='reload'});
  }
  const exit=event.target.closest('[data-shared-exit]');
  if(!exit)return;
