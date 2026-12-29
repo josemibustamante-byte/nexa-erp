@@ -384,18 +384,25 @@ function resultsGoalWeek(date){
  return dateOffset(date,-resultsWeekdayIndex(date));
 }
 
-function resultsDailyGoal(date){
+function resultsGoalSettings(category){
  const goals=data.salesGoals;
+ if(!category)return goals;
+ return Object.hasOwn(goals?.categories??{},category)?goals.categories[category]:undefined;
+}
+
+function resultsDailyGoal(date,category=''){
+ const goals=resultsGoalSettings(category);
  const week=resultsGoalWeek(date);
  const weekly=goals?.weekly?.[week];
  const month=date.slice(0,7);
- const amount=weekly??goals?.monthly?.[month]??resultsMonthlyGoal;
+ const amount=weekly??goals?.monthly?.[month]??(category?null:resultsMonthlyGoal);
+ if(amount===null)return null;
  const index=weekly!==undefined?resultsWeekdayIndex(date)+1:Number(date.slice(8));
  const length=weekly!==undefined?7:Number(resultsMonthEnd(month).slice(8));
  return Math.round(amount*index/length)-Math.round(amount*(index-1)/length);
 }
 
-function resultsGoalChart(lines,{from,to,mode}){
+function resultsGoalChart(lines,{from,to,mode,category}){
  const weekly=mode==='weekly';
  const months=new Set();
  for(let month=from.slice(0,7);month<=to.slice(0,7);month=shiftMonth(month,1))months.add(month);
@@ -403,28 +410,35 @@ function resultsGoalChart(lines,{from,to,mode}){
  const reportLines=estimated?estimateMonthlySaleDates(lines,months):lines;
  const byDate=resultsGroupLines(resultsInRange(reportLines,from,to),'date');
  const series=[];
- let days=0;
+ let days=0,missingDays=0;
  for(let day=from;day<=to;day=dateOffset(day,1)){
-  const target=resultsDailyGoal(day);
+  const target=resultsDailyGoal(day,category);
   if(!weekly||day===from||resultsWeekdayIndex(day)===0){
    series.push({label:weekly?'Semana '+(series.length+1):day.slice(8)+'/'+day.slice(5,7),
-    start:day,fullLabel:resultsDate(day),sales:0,target:0});
+    start:day,fullLabel:resultsDate(day),sales:0,target:0,missingDays:0});
   }
   const bucket=series.at(-1);
   bucket.fullLabel=bucket.start===day?resultsDate(day):resultsRange(bucket.start,day);
   bucket.sales+=(byDate.get(day)??[]).reduce((sum,line)=>sum+line.amount,0);
-  bucket.target+=target;
+  bucket.target+=target??0;
+  if(target===null){
+   missingDays++;
+   bucket.missingDays++;
+  }
   days++;
  }
  const sales=series.reduce((sum,row)=>sum+row.sales,0);
  const target=series.reduce((sum,row)=>sum+row.target,0);
- const pct=target?sales/target*100:null;
+ const pct=target&&!missingDays?sales/target*100:null;
+ const hasGoals=missingDays<days;
+ const missingLabel=hasGoals?'Meta incompleta':'Sin meta';
  const amount=sales-target;
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
-  resultsBarChart(series,['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
+  (missingDays?`<p class="muted">${hasGoals?'Hay fechas del período sin meta de categoría.':'Esta categoría aún no tiene metas para las fechas elegidas.'}</p>`:'')+
+  resultsBarChart(series.map(row=>row.missingDays?{...row,target:null}:row),['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
   `<div class="results-goal-kpis">
-   ${[['Venta actual',clp(sales)],['Meta del período',clp(target)],['Meta diaria promedio',clp(Math.round(target/days))],['Variación en pesos',resultsSigned(amount),amount<0?'finance-negative':'finance-positive'],
-    ['Cumplimiento',pct===null?'Sin meta':resultsPercent.format(pct)+' %'],['Pendiente',pct===null?'Sin meta':resultsPercent.format(Math.max(0,100-pct))+' %']].map(([label,value,tone])=>
+   ${[['Venta actual',clp(sales)],['Meta del período',missingDays?missingLabel:clp(target)],['Meta diaria promedio',missingDays?missingLabel:clp(Math.round(target/days))],['Variación en pesos',missingDays?missingLabel:resultsSigned(amount),missingDays?'':amount<0?'finance-negative':'finance-positive'],
+    ['Cumplimiento',pct===null?(missingDays?missingLabel:'Sin meta'):resultsPercent.format(pct)+' %'],['Pendiente',pct===null?(missingDays?missingLabel:'Sin meta'):resultsPercent.format(Math.max(0,100-pct))+' %']].map(([label,value,tone])=>
     `<div><small>${label}</small><strong class="${tone??''}">${value}</strong></div>`).join('')}
   </div>
   <section class="operation-section"><h3>Cumplimiento ${weekly?'por semana':'por día'}</h3>
@@ -432,10 +446,10 @@ function resultsGoalChart(lines,{from,to,mode}){
     <thead><tr><th>${weekly?'Semana':'Fecha'}</th><th>Ventas netas</th><th>Meta</th><th>Cumplimiento</th><th>Saldo frente a la meta</th></tr></thead>
     <tbody>${series.map(row=>{
      const delta=row.sales-row.target;
-     const tone=delta<0?'finance-negative':'finance-positive';
-     const balance=delta<0?'Faltaron '+clp(-delta):delta>0?'Superada por '+clp(delta):'Meta alcanzada';
-     return `<tr><th scope="row">${row.fullLabel}</th>${td(clp(row.sales))}${td(clp(row.target))}
-      ${td(row.target?resultsPercent.format(row.sales/row.target*100)+' %':'Sin meta')}<td class="${tone}">${balance}</td></tr>`;
+     const tone=row.missingDays?'':delta<0?'finance-negative':'finance-positive';
+     const balance=row.missingDays?'Sin meta completa':delta<0?'Faltaron '+clp(-delta):delta>0?'Superada por '+clp(delta):'Meta alcanzada';
+     return `<tr><th scope="row">${row.fullLabel}</th>${td(clp(row.sales))}${td(row.missingDays?'Sin meta completa':clp(row.target))}
+      ${td(row.target&&!row.missingDays?resultsPercent.format(row.sales/row.target*100)+' %':'Sin meta')}<td class="${tone}">${balance}</td></tr>`;
     }).join('')}</tbody>
    </table></div>
   </section>`;
@@ -457,7 +471,7 @@ function resultsWeekdayFigures(lines){
 function resultsReportOutput(kind,state,allLines){
  const lines=resultsFilteredLines(allLines,state);
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
- if(kind==='goal')return '<p class="muted">La meta del período suma las metas diarias de las fechas elegidas. Una meta semanal registrada tiene prioridad sobre la mensual durante esa semana. Los filtros muestran el aporte de la selección a la meta del negocio.</p>'+
+ if(kind==='goal')return `<p class="muted">La meta del período suma las metas diarias de las fechas elegidas. Una meta semanal registrada tiene prioridad sobre la mensual durante esa semana. ${state.category?'Se usa la meta de '+esc(state.category)+'.':'Se usa la meta general del negocio.'}</p>`+
   resultsGoalChart(lines,state);
  const {from,to}=state;
  const reportLines=addHistoricalAnalysisTimes(lines,from,to);
@@ -1023,16 +1037,17 @@ function populateResultsGoalEditor(form){
  month.closest('label').hidden=!monthly;
  date.closest('label').hidden=monthly;
  const key=monthly?month.value:date.value&&resultsGoalWeek(date.value);
- form.elements.amount.value=data.salesGoals?.[form.elements.frequency.value]?.[key]??'';
+ form.elements.amount.value=resultsGoalSettings(form.dataset.goalCategory)?.[form.elements.frequency.value]?.[key]??'';
  form.querySelector('[data-goal-editor-period]').textContent=monthly||!key?'':'Semana del '+resultsRange(key,dateOffset(key,6));
  form.querySelector('[role=alert]').textContent='';
 }
 
 app.addEventListener('click',event=>{
  if(!event.target.closest('[data-register-sales-goal]'))return;
- const start=resultsReportFilters.goal.from;
- resultsGoalEditor.innerHTML=`<form id="register-results-goal">
+ const {from:start,category=''}=resultsReportFilters.goal;
+ resultsGoalEditor.innerHTML=`<form id="register-results-goal" data-goal-category="${esc(category)}">
   <h2 id="results-goal-editor-title">Registrar metas</h2>
+  <p><strong>${category?esc(category):'Todas las categorías · Meta general'}</strong></p>
   <label>Tipo de meta <select name="frequency"><option value="monthly">Mensual</option><option value="weekly">Semanal</option></select></label>
   ${field('Mes','month','month','required value="'+esc(start.slice(0,7))+'"')}
   ${field('Fecha de la semana','date','date','required value="'+esc(start)+'"')}
@@ -1066,9 +1081,12 @@ resultsGoalEditor.addEventListener('submit',async event=>{
  const value=Number(amount);
  if(!Number.isSafeInteger(value)||value<1)return;
  const key=frequency==='monthly'?month:resultsGoalWeek(date);
+ const {goalCategory}=form.dataset;
  const goals=data.salesGoals??{};
+ const settings=resultsGoalSettings(goalCategory)??{};
+ const updated={...settings,[frequency]:{...settings[frequency],[key]:value}};
  form.inert=true;
- data.salesGoals={...goals,[frequency]:{...goals[frequency],[key]:value}};
+ data.salesGoals=goalCategory?{...goals,categories:{...goals.categories,[goalCategory]:updated}}:updated;
  try{
   message=await save();
  }catch(error){
