@@ -430,9 +430,23 @@ function resultsGoalConflict(goals,frequency,key){
   if(recurringLimit!==undefined&&recurringTotal>recurringLimit)
    return 'Las metas semanales de las categorías suman '+clp(recurringTotal)+' y superan la meta general de '+clp(recurringLimit)+'.';
  }
+ const affectedMonths=new Set([...dates].map(day=>day.slice(0,7)));
+ for(const [month,limit] of Object.entries(goals.monthly??{})){
+  if(!affectedMonths.has(month))continue;
+  let allocated=0;
+  const end=resultsMonthEnd(month);
+  for(let day=month+'-01';day<=end;day=dateOffset(day,1)){
+   allocated+=categories.reduce((sum,settings)=>sum+(resultsGoalAllocation(day,settings)?.rounded??0),0);
+  }
+  if(allocated>limit){
+   return 'No se puede guardar. En '+financeLabel(month)+', las metas de las categorías sumarían '+clp(allocated)+
+    ' y la meta general del mes es '+clp(limit)+'. Ajusta la meta de la categoría o aumenta la meta general del mes.';
+  }
+ }
  for(const day of dates){
+  const hasWeeklyLimit=(goals.weekly?.[resultsGoalWeek(day)]??goals.recurringWeekly?.default)!==undefined;
+  if(!hasWeeklyLimit)continue;
   const general=resultsGoalAllocation(day,goals);
-  if(!general)continue;
   const allocated=categories.reduce((sum,settings)=>sum+(resultsGoalAllocation(day,settings)?.rate??0),0);
   if(allocated-general.rate>0.0001)
    return 'Para el '+resultsDate(day)+', las metas de categoría superan la meta general al repartirlas entre los días. Ajusta el monto o aumenta la meta general.';
@@ -478,7 +492,7 @@ function resultsGoalChart(lines,{from,to,mode,category}){
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
   (recurring?`<p><strong>Meta base por semana completa:</strong> ${clp(recurring)}</p>`:'')+
   (!category&&categorySettings.length?`<p><strong>Asignado a categorías:</strong> ${clp(allocatedTotal)} ·
-   ${allocatedTotal>target?'Exceso sobre la meta general: '+clp(allocatedTotal-target):'Por repartir: '+clp(target-allocatedTotal)}</p>`:'')+
+   ${allocatedTotal>target?`<strong class="finance-negative">Exceso sobre la meta general: ${clp(allocatedTotal-target)}</strong>`:'Por repartir: '+clp(target-allocatedTotal)}</p>`:'')+
   (category&&hasGoals&&generalTotal>0?`<p><strong>Parte de la meta general:</strong> ${resultsPercent.format(target/generalTotal*100)} %</p>`:'')+
   (missingDays?`<p class="muted">${hasGoals?'Hay fechas del período sin meta de categoría.':'Esta categoría aún no tiene metas para las fechas elegidas.'}</p>`:'')+
   resultsBarChart(series.map(row=>row.missingDays?{...row,target:null}:row),['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
