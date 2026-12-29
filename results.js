@@ -269,9 +269,11 @@ function resultsComparisonLineChart(period,baseline,filters){
   const months=new Set(!monthly?lines.filter(line=>line.monthlyAggregate).map(line=>line.date.slice(0,7)):[]);
   const detailed=estimateMonthlySaleDates(lines,months);
   const buckets=[];
+  let accumulatedSales=0;
   for(let start=from;start<=to;){
    const end=[to,monthly?resultsMonthEnd(start.slice(0,7)):dateOffset(start,weekly?6:0)].sort()[0];
-   buckets.push({sales:summarizeResults(detailed,start,end).sales,
+   accumulatedSales+=summarizeResults(detailed,start,end).sales;
+   buckets.push({sales:accumulatedSales,
     label:monthly?start.slice(5,7)+'/'+start.slice(0,4):start.slice(8)+'/'+start.slice(5,7),
     fullLabel:start===end?resultsDate(start):resultsRange(start,end)});
    start=dateOffset(end,1);
@@ -287,14 +289,16 @@ function resultsComparisonLineChart(period,baseline,filters){
    sales:now?.sales??null,comparedSales:previous?.sales??null,
    salesDate:now?.fullLabel,comparedSalesDate:previous?.fullLabel};
  });
+ rows.unshift({label:'Inicio',fullLabel:'Inicio de ambos períodos',sales:0,comparedSales:0});
  const metrics=[
-  {key:'sales',label:'Ventas netas actuales',color:'#2563b2'},
-  {key:'comparedSales',label:'Ventas netas comparadas',color:'#b83242'}
+  {key:'sales',label:'Ventas netas actuales acumuladas',color:'#2563b2'},
+  {key:'comparedSales',label:'Ventas netas comparadas acumuladas',color:'#b83242'}
  ];
  return `<div class="results-line-comparison">
-  <p class="muted">Por ${monthly?'mes':weekly?'semana':'día'} desde el inicio de cada período. Las fechas del eje muestran actual / comparado.</p>
+  <p class="muted">Ventas netas acumuladas desde $0, con cortes por ${monthly?'mes':weekly?'semana':'día'}. Las fechas del eje muestran actual / comparado.</p>
   ${actual.estimated||compared.estimated?'<p class="muted">Los totales mensuales sin desglose se distribuyen con fechas estimadas.</p>':''}
   ${resultsSalesLineChart(rows,'comparison',metrics)}
+  <p><strong>Total al cierre</strong> · Actual ${clp(actual.buckets.at(-1).sales)} · Comparado ${clp(compared.buckets.at(-1).sales)}</p>
  </div>`;
 }
 
