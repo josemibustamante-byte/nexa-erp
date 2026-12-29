@@ -393,7 +393,7 @@ function resultsGoalSettings(category){
 function resultsDailyGoal(date,category=''){
  const goals=resultsGoalSettings(category);
  const week=resultsGoalWeek(date);
- const weekly=goals?.weekly?.[week];
+ const weekly=goals?.weekly?.[week]??goals?.recurringWeekly?.default;
  const month=date.slice(0,7);
  const amount=weekly??goals?.monthly?.[month]??(category?null:resultsMonthlyGoal);
  if(amount===null)return null;
@@ -471,7 +471,7 @@ function resultsWeekdayFigures(lines){
 function resultsReportOutput(kind,state,allLines){
  const lines=resultsFilteredLines(allLines,state);
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
- if(kind==='goal')return `<p class="muted">La meta del período suma las metas diarias de las fechas elegidas. Una meta semanal registrada tiene prioridad sobre la mensual durante esa semana. ${state.category?'Se usa la meta de '+esc(state.category)+'.':'Se usa la meta general del negocio.'}</p>`+
+ if(kind==='goal')return `<p class="muted">La meta del período suma las metas diarias de las fechas elegidas. Las metas semanales tienen prioridad sobre las mensuales. Si el rango corta una semana, se cuenta solo la parte de los días incluidos. ${state.category?'Se usa la meta de '+esc(state.category)+'.':'Se usa la meta general del negocio.'}</p>`+
   resultsGoalChart(lines,state);
  const {from,to}=state;
  const reportLines=addHistoricalAnalysisTimes(lines,from,to);
@@ -1029,16 +1029,19 @@ app.addEventListener('click',event=>{
 const resultsGoalEditor=document.querySelector('#results-goal-editor');
 
 function populateResultsGoalEditor(form){
- const monthly=form.elements.frequency.value==='monthly';
+ const frequency=form.elements.frequency.value;
+ const monthly=frequency==='monthly';
+ const weekly=frequency==='weekly';
  const month=form.elements.month;
  const date=form.elements.date;
  month.disabled=!monthly;
- date.disabled=monthly;
+ date.disabled=!weekly;
  month.closest('label').hidden=!monthly;
- date.closest('label').hidden=monthly;
- const key=monthly?month.value:date.value&&resultsGoalWeek(date.value);
- form.elements.amount.value=resultsGoalSettings(form.dataset.goalCategory)?.[form.elements.frequency.value]?.[key]??'';
- form.querySelector('[data-goal-editor-period]').textContent=monthly||!key?'':'Semana del '+resultsRange(key,dateOffset(key,6));
+ date.closest('label').hidden=!weekly;
+ const key=monthly?month.value:weekly?(date.value&&resultsGoalWeek(date.value)):'default';
+ form.elements.amount.value=resultsGoalSettings(form.dataset.goalCategory)?.[frequency]?.[key]??'';
+ form.querySelector('[data-goal-editor-period]').textContent=weekly&&key?'Semana del '+resultsRange(key,dateOffset(key,6)):
+  frequency==='recurringWeekly'?'Se aplica a todas las semanas. Las metas de semanas específicas tienen prioridad.':'';
  form.querySelector('[role=alert]').textContent='';
 }
 
@@ -1048,7 +1051,7 @@ app.addEventListener('click',event=>{
  resultsGoalEditor.innerHTML=`<form id="register-results-goal" data-goal-category="${esc(category)}">
   <h2 id="results-goal-editor-title">Registrar metas</h2>
   <p><strong>${category?esc(category):'Todas las categorías · Meta general'}</strong></p>
-  <label>Tipo de meta <select name="frequency"><option value="monthly">Mensual</option><option value="weekly">Semanal</option></select></label>
+  <label>Tipo de meta <select name="frequency"><option value="monthly">Mensual</option><option value="recurringWeekly">Cada semana</option><option value="weekly">Una semana específica</option></select></label>
   ${field('Mes','month','month','required value="'+esc(start.slice(0,7))+'"')}
   ${field('Fecha de la semana','date','date','required value="'+esc(start)+'"')}
   <p class="muted" data-goal-editor-period></p>
@@ -1080,7 +1083,7 @@ resultsGoalEditor.addEventListener('submit',async event=>{
  const {frequency,month,date,amount}=Object.fromEntries(new FormData(form));
  const value=Number(amount);
  if(!Number.isSafeInteger(value)||value<1)return;
- const key=frequency==='monthly'?month:resultsGoalWeek(date);
+ const key=frequency==='monthly'?month:frequency==='weekly'?resultsGoalWeek(date):'default';
  const {goalCategory}=form.dataset;
  const goals=data.salesGoals??{};
  const settings=resultsGoalSettings(goalCategory)??{};
