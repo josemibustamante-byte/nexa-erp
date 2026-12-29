@@ -12,6 +12,7 @@ let resultsExample='';
 let resultsProductFocus='';
 const resultsChartModes={weekday:'Por día de la semana',hourly:'Por hora',daily:'Por fecha'};
 const resultsWeekdays=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const resultsWeekdayIndex=date=>(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
 const resultsImpactModes={drivers:'Cambios del período',most:'Productos más vendidos',least:'Productos menos vendidos',waste:'Mermas registradas',products:'Comparar productos',ticket:'Aporte al ticket promedio'};
 const resultsPercent=new Intl.NumberFormat('es-CL',{maximumFractionDigits:1});
 const resultsDate=value=>value.split('-').reverse().join('/');
@@ -364,10 +365,7 @@ function resultsAnalysisSeries(lines,{from,to,mode}){
  }
  if(mode==='weekday'){
   const buckets=resultsWeekdays.map(()=>[]);
-  for(const line of lines){
-   const day=new Date(line.date+'T00:00:00Z').getUTCDay();
-   buckets[(day+6)%7].push(line);
-  }
+  for(const line of lines)buckets[resultsWeekdayIndex(line.date)].push(line);
   return resultsWeekdays.map((day,index)=>({label:day.slice(0,3),fullLabel:day,
    ...summarizeResults(buckets[index],from,to)}));
  }
@@ -430,6 +428,19 @@ function resultsGoalChart(lines,{from,to,mode}){
   </section>`;
 }
 
+function resultsWeekdayFigures(lines){
+ const dated=[...resultsGroupLines(lines,'date')].sort(([a],[b])=>a.localeCompare(b));
+ return `<details class="operation-section" id="analysis-figures" ${app.querySelector('#analysis-figures')?.open?'open':''}><summary>Ver cifras del gráfico</summary>
+  ${lines.some(line=>line.summaryOnly)?'<p class="muted">Las unidades se muestran cuando existe el desglose completo de la fecha.</p>':''}
+  <div class="table-wrap"><table><thead><tr><th>Día</th><th>Fecha</th><th>Unidades vendidas</th><th>Ventas netas</th></tr></thead>
+  <tbody>${dated.map(([date,rows])=>{
+   const units=rows.some(line=>line.summaryOnly)?'Sin desglose':resultsPercent.format(rows.reduce((sum,line)=>sum+line.units,0));
+   const sales=rows.reduce((sum,line)=>sum+line.amount,0);
+   return `<tr><th scope="row">${resultsWeekdays[resultsWeekdayIndex(date)]}</th>${td(resultsDate(date))}${td(units)}${td(clp(sales))}</tr>`;
+  }).join('')}</tbody></table></div>
+ </details>`;
+}
+
 function resultsReportOutput(kind,state,allLines){
  const lines=resultsFilteredLines(allLines,state);
  if(state.from>state.to||!state.from||!state.to)return '<p role="alert">Selecciona un rango de fechas válido.</p>';
@@ -453,7 +464,8 @@ function resultsReportOutput(kind,state,allLines){
  const series=resultsAnalysisSeries(eligible,{...state,from,to});
  const peak=series.reduce((best,row)=>row.sales>best.sales?row:best);
  return context+(peak.sales>0?`<p><strong>Mayor venta neta:</strong> ${esc(peak.fullLabel)} · ${clp(peak.sales)}</p>`:'')+
-  resultsBarChart(series,['Ventas netas'],['sales'],kind,{scale:true});
+  resultsBarChart(series,['Ventas netas'],['sales'],kind,{scale:true,figures:state.mode!=='weekday'})+
+  (state.mode==='weekday'?resultsWeekdayFigures(eligible):'');
 }
 
 function resultsReportPanel(kind,allLines,catalog,month){
