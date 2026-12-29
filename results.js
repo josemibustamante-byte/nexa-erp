@@ -433,7 +433,9 @@ function resultsGoalChart(lines,{from,to,mode,category}){
  const hasGoals=missingDays<days;
  const missingLabel=hasGoals?'Meta incompleta':'Sin meta';
  const amount=sales-target;
+ const recurring=resultsGoalSettings(category)?.recurringWeekly?.default;
  return (estimated?'<p class="muted">Los totales históricos se reparten de forma estimada en los intervalos parciales.</p>':'')+
+  (recurring?`<p><strong>Meta base por semana completa:</strong> ${clp(recurring)}</p>`:'')+
   (missingDays?`<p class="muted">${hasGoals?'Hay fechas del período sin meta de categoría.':'Esta categoría aún no tiene metas para las fechas elegidas.'}</p>`:'')+
   resultsBarChart(series.map(row=>row.missingDays?{...row,target:null}:row),['Ventas netas',weekly?'Meta semanal':'Meta diaria'],['sales','target'],'goal',{scale:true,figures:false})+
   `<div class="results-goal-kpis">
@@ -1047,11 +1049,11 @@ function populateResultsGoalEditor(form){
 
 app.addEventListener('click',event=>{
  if(!event.target.closest('[data-register-sales-goal]'))return;
- const {from:start,category=''}=resultsReportFilters.goal;
+ const {from:start,to:end,mode,category=''}=resultsReportFilters.goal;
  resultsGoalEditor.innerHTML=`<form id="register-results-goal" data-goal-category="${esc(category)}">
   <h2 id="results-goal-editor-title">Registrar metas</h2>
   <p><strong>${category?esc(category):'Todas las categorías · Meta general'}</strong></p>
-  <label>Tipo de meta <select name="frequency"><option value="monthly">Mensual</option><option value="recurringWeekly">Cada semana</option><option value="weekly">Una semana específica</option></select></label>
+  <label>Tipo de meta <select name="frequency"><option value="monthly" ${mode!=='weekly'?'selected':''}>Mensual</option><option value="recurringWeekly" ${mode==='weekly'?'selected':''}>Cada semana</option><option value="weekly">Una semana específica</option></select></label>
   ${field('Mes','month','month','required value="'+esc(start.slice(0,7))+'"')}
   ${field('Fecha de la semana','date','date','required value="'+esc(start)+'"')}
   <p class="muted" data-goal-editor-period></p>
@@ -1060,7 +1062,18 @@ app.addEventListener('click',event=>{
   <p role="alert"></p>
   <div class="row"><button type="button" class="btn" data-close-goal-editor>Cancelar</button><button type="submit" class="btn primary">Guardar meta</button></div>
  </form>`;
- populateResultsGoalEditor(resultsGoalEditor.querySelector('form'));
+ const form=resultsGoalEditor.querySelector('form');
+ populateResultsGoalEditor(form);
+ if(mode==='weekly'&&!form.elements.amount.value){
+  const prior=Object.entries(resultsGoalSettings(category)?.weekly??{})
+   .filter(([week])=>week<=end&&dateOffset(week,6)>=start)
+   .sort(([a],[b])=>b.localeCompare(a))[0];
+  if(prior){
+   form.elements.amount.value=prior[1];
+   form.querySelector('[data-goal-editor-period]').textContent=
+    'Monto sugerido desde la semana del '+resultsDate(prior[0])+'. Al guardar, quedará como meta para cada semana.';
+  }
+ }
  resultsGoalEditor.showModal();
 });
 
@@ -1091,7 +1104,9 @@ resultsGoalEditor.addEventListener('submit',async event=>{
  form.inert=true;
  data.salesGoals=goalCategory?{...goals,categories:{...goals.categories,[goalCategory]:updated}}:updated;
  try{
-  message=await save();
+  const saved=await save();
+  const cadence=frequency==='recurringWeekly'?'por semana':frequency==='monthly'?'para el mes elegido':'para la semana elegida';
+  message=`Meta de ${clp(value)} ${cadence} · ${goalCategory||'Meta general'}. ${saved}`;
  }catch(error){
   form.querySelector('[role=alert]').textContent=error.message;
   return;
